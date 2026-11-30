@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/perfect-panel/backend/internal/app/migration/v2board"
+
 	"github.com/perfect-panel/backend/internal/app/bootstrap"
 	"github.com/perfect-panel/backend/internal/app/lifecycle"
 	"github.com/perfect-panel/backend/internal/app/scheduler"
@@ -27,7 +29,19 @@ import (
 // the services the process runs: the HTTP server with the runtime bootstrap,
 // the task worker and the scheduler.
 func NewServices(c config.Config) *lifecycle.Group {
-	return NewApplication(c).services(c)
+	return NewServicesContext(context.Background(), c)
+}
+
+// NewServicesContext completes any legacy import before the scheduler, workers
+// or HTTP server can start using the target database.
+func NewServicesContext(ctx context.Context, c config.Config) *lifecycle.Group {
+	legacy, err := v2board.Prepare(ctx, c)
+	if err != nil {
+		panic(fmt.Errorf("database startup: %w", err))
+	}
+	srv := NewApplication(c)
+	srv.legacy = legacy
+	return srv.services(c)
 }
 
 // services returns the process's service group. The group starts the
@@ -129,6 +143,7 @@ func (srv *Application) bootstrapDependencies() *bootstrap.Dependencies {
 func (srv *Application) routeDependencies() routes.Dependencies {
 	return routes.Dependencies{
 		ConfigProvider: srv.Runtime.Config,
+		LegacyV2Board:  srv.legacy,
 		Redis:          srv.Redis,
 		Support:        srv.Support,
 		Billing:        srv.Billing,

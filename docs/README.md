@@ -7,6 +7,7 @@
 
 | 文档 | 说明 |
 |---|---|
+| [design/legacy-v2board.md](design/legacy-v2board.md) | 原 V2Board 库启动、数据导入和旧客户端兼容路由 |
 | [guide/install.md](guide/install.md) / [install-zh.md](guide/install-zh.md) | 安装与部署（英文 / 中文） |
 | [guide/config.md](guide/config.md) / [config-zh.md](guide/config-zh.md) | 配置项说明（英文 / 中文） |
 | [guide/epay.md](guide/epay.md) / [epay-zh.md](guide/epay-zh.md) | EPay V1/V2 配置、收款、协议能力及升级说明（英文 / 中文） |
