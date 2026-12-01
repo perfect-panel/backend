@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"uuid"
+
 	dto "github.com/perfect-panel/backend/internal/module/network/contract"
 	"github.com/perfect-panel/backend/internal/module/network/entity/node"
 	"github.com/perfect-panel/backend/internal/module/network/internal/geolocation"
@@ -25,6 +27,10 @@ func (s *Service) CreateServer(ctx context.Context, req *dto.CreateServerRequest
 		Sort:      req.Sort,
 		Protocols: "",
 	}
+	if req.ListenerMode {
+		data.ListenerMode = true
+		data.ListenerRevision = 1
+	}
 	protocols := make([]node.Protocol, 0)
 	for _, item := range req.Protocols {
 		if item.Type == "" {
@@ -33,6 +39,14 @@ func (s *Service) CreateServer(ctx context.Context, req *dto.CreateServerRequest
 		protocol, err := protocolmap.FromDTO(item)
 		if err != nil {
 			return err
+		}
+		protocol.CertificateSlot = ""
+		if protocol.ListenerID != "" {
+			return node.ErrListenerConflict
+		}
+		if req.ListenerMode {
+			protocol.ListenerID = uuid.NewV4().String()
+			protocol.CertificateSlot = protocol.ListenerID
 		}
 		ensureGeneratedProtocolKey(&protocol, nil)
 		ensureShadowsocks2022ServerKey(&protocol, nil)

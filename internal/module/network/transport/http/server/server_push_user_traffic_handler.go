@@ -48,6 +48,10 @@ func ServerPushUserTrafficHandler(service UserTrafficReporter) app.HandlerFunc {
 			return
 		}
 
-		writeServerReportResult(ctx, service.ServerPushUserTraffic(c, &req))
+		err = service.ServerPushUserTraffic(c, &req)
+		if err == nil && req.ListenerID != "" {
+			ctx.Header("Idempotency-Key", req.ReportID)
+		}
+		writeServerReportResult(ctx, err)
 	}
 }

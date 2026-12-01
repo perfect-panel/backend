@@ -4,13 +4,16 @@
 // schema names stay dto.*.
 package dto
 
+import "strconv"
+
 type CreateServerRequest struct {
-	Name      string     `json:"name"`
-	Country   string     `json:"country,omitempty"`
-	City      string     `json:"city,omitempty"`
-	Address   string     `json:"address"`
-	Sort      int        `json:"sort,omitempty"`
-	Protocols []Protocol `json:"protocols"`
+	ListenerMode bool       `json:"listener_mode,omitempty"`
+	Name         string     `json:"name"`
+	Country      string     `json:"country,omitempty"`
+	City         string     `json:"city,omitempty"`
+	Address      string     `json:"address"`
+	Sort         int        `json:"sort,omitempty"`
+	Protocols    []Protocol `json:"protocols"`
 }
 
 type DeleteServerRequest struct {
@@ -24,8 +27,9 @@ type FilterServerListRequest struct {
 }
 
 type FilterServerListResponse struct {
-	Total int64    `json:"total"`
-	List  []Server `json:"list"`
+	ListenerIDSupported bool     `json:"listener_id_supported"`
+	Total               int64    `json:"total"`
+	List                []Server `json:"list"`
 }
 
 type GetServerConfigRequest struct {
@@ -101,6 +105,8 @@ type OnlineUsersRequest struct {
 }
 
 type Protocol struct {
+	CertificateSlot string `json:"certificate_slot,omitempty"`
+	ListenerID      string `json:"listener_id,omitempty"`
 	// Common: the protocol type, such as shadowsocks, vless, vmess, hysteria2, tuic or nowhere.
 	Type string `json:"type"`
 	// Common: the inbound listening port.
@@ -234,12 +240,17 @@ type Protocol struct {
 }
 
 type QueryServerConfigRequest struct {
-	ServerID  int64    `path:"server_id"`
-	SecretKey string   `form:"secret_key"`
-	Protocols []string `form:"protocols,omitempty"`
+	ListenerID      string   `json:"-"`
+	ConfigRevision  int64    `json:"-"`
+	ListenerCapable bool     `json:"-"`
+	ServerID        int64    `path:"server_id"`
+	SecretKey       string   `form:"secret_key"`
+	Protocols       []string `form:"protocols,omitempty"`
 }
 
 type QueryServerConfigResponse struct {
+	RollbackRevision       int64          `json:"-"`
+	ListenerRevision       int64          `json:"listener_revision,omitempty"`
 	TrafficReportThreshold int64          `json:"traffic_report_threshold"`
 	PushInterval           int64          `json:"push_interval"`
 	PullInterval           int64          `json:"pull_interval"`
@@ -267,17 +278,19 @@ type UpdateServerNodeConfigRequest struct {
 }
 
 type Server struct {
-	Id             int64        `json:"id"`
-	Name           string       `json:"name"`
-	Country        string       `json:"country"`
-	City           string       `json:"city"`
-	Address        string       `json:"address"`
-	Sort           int          `json:"sort"`
-	Protocols      []Protocol   `json:"protocols"`
-	LastReportedAt int64        `json:"last_reported_at"`
-	Status         ServerStatus `json:"status"`
-	CreatedAt      int64        `json:"created_at"`
-	UpdatedAt      int64        `json:"updated_at"`
+	ListenerRevision int64        `json:"listener_revision,omitempty"`
+	ListenerMode     bool         `json:"listener_mode,omitempty"`
+	Id               int64        `json:"id"`
+	Name             string       `json:"name"`
+	Country          string       `json:"country"`
+	City             string       `json:"city"`
+	Address          string       `json:"address"`
+	Sort             int          `json:"sort"`
+	Protocols        []Protocol   `json:"protocols"`
+	LastReportedAt   int64        `json:"last_reported_at"`
+	Status           ServerStatus `json:"status"`
+	CreatedAt        int64        `json:"created_at"`
+	UpdatedAt        int64        `json:"updated_at"`
 }
 
 type ServerBasic struct {
@@ -286,14 +299,17 @@ type ServerBasic struct {
 }
 
 type ServerCommon struct {
-	Protocol  string `form:"protocol"`
-	ServerId  int64  `form:"server_id"`
-	SecretKey string `form:"secret_key"`
+	ConfigRevision int64  `json:"-" form:"-"`
+	ListenerID     string `json:"-" form:"-"`
+	Protocol       string `form:"protocol"`
+	ServerId       int64  `form:"server_id"`
+	SecretKey      string `form:"secret_key"`
 }
 
 type ServerOnlineIP struct {
-	IP       string `json:"ip"`
-	Protocol string `json:"protocol"`
+	ListenerID string `json:"listener_id,omitempty"`
+	IP         string `json:"ip"`
+	Protocol   string `json:"protocol"`
 }
 
 type ServerOnlineUser struct {
@@ -306,6 +322,8 @@ type ServerOnlineUser struct {
 }
 
 type ServerPushStatusRequest struct {
+	ListenerCertificates map[string]string `json:"listener_certificates,omitempty"`
+	ListenerRevision     int64             `json:"listener_revision,omitempty"`
 	ServerCommon
 	Cpu       float64 `json:"cpu"`
 	Mem       float64 `json:"mem"`
@@ -333,6 +351,8 @@ type ServerUser struct {
 }
 
 type UpdateServerRequest struct {
+	ListenerRevision  int64                 `json:"listener_revision,omitempty"`
+	ListenerMode      bool                  `json:"listener_mode,omitempty"`
 	Id                int64                 `json:"id"`
 	Name              string                `json:"name"`
 	Country           string                `json:"country,omitempty"`
@@ -341,4 +361,18 @@ type UpdateServerRequest struct {
 	Sort              int                   `json:"sort,omitempty"`
 	Protocols         []Protocol            `json:"protocols"`
 	ProtocolFieldSets []map[string]struct{} `json:"-"`
+}
+
+func (r ServerCommon) Scope() string {
+	if r.ListenerID == "" {
+		return r.Protocol
+	}
+	return r.Protocol + "/" + r.ListenerID
+}
+
+func (r ServerCommon) UserScope() string {
+	if r.ListenerID == "" {
+		return r.Protocol
+	}
+	return r.Scope() + "/" + strconv.FormatInt(r.ConfigRevision, 10)
 }

@@ -20,7 +20,7 @@ import (
 func (s *Service) GetServerConfig(ctx context.Context, req *dto.GetServerConfigRequest, meta RequestMeta) (*dto.GetServerConfigResponse, ResponseMeta, error) {
 	log := logger.WithContext(ctx)
 	response := NewResponseMeta()
-	cacheKey := fmt.Sprintf("%s%d:%s", node.ServerConfigCacheKey, req.ServerId, req.Protocol)
+	cacheKey := fmt.Sprintf("%s%d:%s", node.ServerConfigCacheKey, req.ServerId, req.Scope())
 	if cache, err := s.deps.Redis.Get(ctx, cacheKey).Result(); err == nil && cache != "" {
 		etag := httpx.GenerateETag([]byte(cache))
 		if meta.IfNoneMatch == etag {
@@ -44,12 +44,7 @@ func (s *Service) GetServerConfig(ctx context.Context, req *dto.GetServerConfigR
 		return nil, response, err
 	}
 
-	// Older nodes still ask for hysteria by its former name, hysteria2.
-	protocolRequest := req.Protocol
-	if protocolRequest == Hysteria2 {
-		protocolRequest = Hysteria
-	}
-
+	protocolRequest := node.CanonicalType(req.Protocol)
 	protocols, err := data.UnmarshalProtocols()
 	if err != nil {
 		return nil, response, err
@@ -57,8 +52,9 @@ func (s *Service) GetServerConfig(ctx context.Context, req *dto.GetServerConfigR
 	var cfg map[string]any
 	matched := false
 	for _, protocol := range protocols {
-		if protocol.Enable && protocol.Type == protocolRequest {
+		if protocol.Enable && node.CanonicalType(protocol.Type) == protocolRequest && (protocol.ListenerID == req.ListenerID || (!data.ListenerMode && req.ListenerID == "")) {
 			matched = true
+			protocol.Type = protocolRequest
 			cfg = compatible(protocol)
 			break
 		}

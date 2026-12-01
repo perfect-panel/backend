@@ -115,7 +115,7 @@ func (adapter *Adapter) Proxies(servers []*node.Node) ([]Proxy, error) {
 			continue
 		}
 		for _, protocol := range protocols {
-			if protocolType := canonicalProtocolType(protocol.Type); protocolType == itemProtocol {
+			if protocolType := canonicalProtocolType(protocol.Type); protocolType == itemProtocol && protocol.ListenerID == item.ListenerID && (protocol.ListenerID == "" || protocol.Enable) {
 				protocol.Type = protocolType
 				if protocolType == "nowhere" {
 					protocol, err = node.NormalizeProtocolForStorage(protocol)

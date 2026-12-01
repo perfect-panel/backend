@@ -32,15 +32,16 @@ type FilterParams struct {
 
 // FilterNodeParams selects nodes, a page of them for the admin list.
 type FilterNodeParams struct {
-	Page     int      // Page Number
-	Size     int      // Page Size
-	NodeId   []int64  // Node IDs
-	ServerId []int64  // Server IDs
-	Tag      []string // Tags
-	Search   string   // Search Address or Name
-	Protocol string   // Protocol
-	Preload  bool     // Preload Server
-	Enabled  *bool    // Enabled
+	ListenerID string
+	Page       int      // Page Number
+	Size       int      // Page Size
+	NodeId     []int64  // Node IDs
+	ServerId   []int64  // Server IDs
+	Tag        []string // Tags
+	Search     string   // Search Address or Name
+	Protocol   string   // Protocol
+	Preload    bool     // Preload Server
+	Enabled    *bool    // Enabled
 }
 
 // SortItem is a list entry's position.

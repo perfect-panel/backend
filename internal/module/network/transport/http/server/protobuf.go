@@ -61,6 +61,8 @@ func bindServerStatusRequest(ctx *app.RequestContext, req *dto.ServerPushStatusR
 	if err := ctx.BindProtobuf(&message); err != nil {
 		return err
 	}
+	req.ListenerCertificates = message.ListenerCertificates
+	req.ListenerRevision = message.ListenerRevision
 	req.Cpu = message.Cpu
 	req.Mem = message.Mem
 	req.Disk = message.Disk
@@ -137,15 +139,15 @@ func queryServerProtocolConfigResponseToProtobuf(response *dto.QueryServerConfig
 		Code:    200,
 		Message: "success",
 		Data: &serverv1.QueryServerProtocolConfigData{
-			TrafficReportThreshold: response.TrafficReportThreshold,
-			PushInterval:           response.PushInterval,
-			PullInterval:           response.PullInterval,
-			IpStrategy:             response.IPStrategy,
-			Dns:                    dns,
-			Block:                  append([]string(nil), response.Block...),
-			Outbound:               outbound,
-			Protocols:              protocols,
-			Total:                  response.Total,
+			ListenerRevision: response.ListenerRevision, TrafficReportThreshold: response.TrafficReportThreshold,
+			PushInterval: response.PushInterval,
+			PullInterval: response.PullInterval,
+			IpStrategy:   response.IPStrategy,
+			Dns:          dns,
+			Block:        append([]string(nil), response.Block...),
+			Outbound:     outbound,
+			Protocols:    protocols,
+			Total:        response.Total,
 		},
 	}, nil
 }
@@ -206,7 +208,7 @@ func serverProtocolToProtobuf(protocol dto.Protocol) (*serverv1.ServerProtocol, 
 		return nil, err
 	}
 	return &serverv1.ServerProtocol{
-		Type:                    protocol.Type,
+		CertificateSlot: protocol.CertificateSlot, ListenerId: protocol.ListenerID, Type: protocol.Type,
 		Port:                    uint32(protocol.Port),
 		Version:                 int64(protocol.Version),
 		Mode:                    protocol.Mode,

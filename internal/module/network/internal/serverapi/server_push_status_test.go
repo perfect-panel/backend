@@ -36,9 +36,9 @@ func (r *statusNodeRepo) UpdateStatusCache(context.Context, int64, *node.Status)
 	return nil
 }
 
-func (r *statusNodeRepo) UpdateServerProtocolsIfCurrent(_ context.Context, _ int64, current, updated string) (bool, error) {
+func (r *statusNodeRepo) UpdateServerProtocolsIfCurrent(_ context.Context, _ int64, revision int64, current, updated string) (bool, error) {
 	r.protocolUpdates++
-	if r.server.Protocols != current {
+	if r.server.ListenerRevision != revision || r.server.Protocols != current {
 		return false, nil
 	}
 	r.server.Protocols = updated

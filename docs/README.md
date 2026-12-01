@@ -31,6 +31,7 @@
 | [design/adr-001-modular-monolith.md](design/adr-001-modular-monolith.md) | 模块化单体架构决策；`internal/arch` 测试据此强制边界 |
 | [design/package-layout.md](design/package-layout.md) | 包结构与职责归属 |
 | [design/device-authentication.md](design/device-authentication.md) | 设备登录的签名信封协议 |
+| [design/listener-id.md](design/listener-id.md) | 同协议多监听实例的身份、节点绑定、计费和兼容迁移 |
 | [design/node-device-admission.md](design/node-device-admission.md) | 节点设备准入、共享用户索引、过载行为与压测 |
 | [design/lts-2.0-acceptance.md](design/lts-2.0-acceptance.md) | 2.0 LTS 发布验收、节点批次重传契约和复验步骤 |
 | [design/edge-subscribe.md](design/edge-subscribe.md) | 边缘节点订阅下发 |
