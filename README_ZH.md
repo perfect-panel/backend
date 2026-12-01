@@ -154,7 +154,7 @@ PPanel 服务端是 PPanel 项目的后端组件，为代理服务提供强大�
    | 推送 Beta 标签，例如 `v2.0.0-beta.1` | `beta`、`2.0.0-beta.1` |
    | 给 `main` 历史中的提交推送正式标签，例如 `v2.0.0` | `latest`、`2.0.0`、`2.0`、`2.0.0-<短 SHA>` |
 
-   普通推送到 `main` 运行 CI。`lts` 固定为 1.21.7。正式版和 Beta 镜像支持 Linux amd64 和 arm64。Nightly 镜像支持 Linux amd64，Linux arm64 二进制可从滚动 GitHub 预发布下载。
+   普通推送到 `main` 运行 CI。两个镜像仓库的 `lts` 标签均指向 `2.0.0`。正式版和 Beta 镜像支持 Linux amd64 和 arm64。Nightly 镜像支持 Linux amd64，Linux arm64 二进制可从滚动 GitHub 预发布下载。
 
    ```bash
    docker pull ppanel/ppanel-server:latest

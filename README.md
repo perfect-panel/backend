@@ -161,7 +161,7 @@ one of two ways:
    | Push a beta tag such as `v2.0.0-beta.1` | `beta`, `2.0.0-beta.1` |
    | Push a stable tag such as `v2.0.0` on a commit in `main` | `latest`, `2.0.0`, `2.0`, `2.0.0-<short-sha>` |
 
-   CI runs on pushes to `main`. The `lts` tag stays pinned to 1.21.7. Stable and beta images support Linux amd64 and arm64. Nightly images support Linux amd64, with Linux arm64 binaries available in the rolling GitHub prerelease.
+   CI runs on pushes to `main`. The `lts` image tag points to `2.0.0` on both registries. Stable and beta images support Linux amd64 and arm64. Nightly images support Linux amd64, with Linux arm64 binaries available in the rolling GitHub prerelease.
 
    ```bash
    docker pull ppanel/ppanel-server:latest
