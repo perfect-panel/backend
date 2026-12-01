@@ -885,8 +885,9 @@ func protocolRatio(serverInfo *node.Server, protocol string) (float64, bool, err
 	if err != nil {
 		return 0, false, err
 	}
+	typ := node.CanonicalType(protocol)
 	for _, item := range protocols {
-		if strings.EqualFold(item.Type, protocol) {
+		if node.CanonicalType(item.Type) == typ {
 			if item.Ratio > 0 {
 				return item.Ratio, true, nil
 			}

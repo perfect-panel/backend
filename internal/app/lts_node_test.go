@@ -120,39 +120,7 @@ func (f *ltsFixture) startTerraris(bin string, dropAck func(*http.Request, []byt
 	if err := f.DB.Model(f.server).UpdateColumn("protocols", f.server.Protocols).Error; err != nil {
 		t.Fatal(err)
 	}
-	h := server.New(server.WithDisablePrintRoute(true))
-	routes.RegisterHandlers(h, f.routeDependencies())
-	panel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, err := io.ReadAll(r.Body)
-		if err != nil {
-			http.Error(w, "read", 400)
-			return
-		}
-		var headers []ut.Header
-		for _, k := range []string{"Content-Type", "Accept", "If-None-Match", "Idempotency-Key"} {
-			if v := r.Header.Get(k); v != "" {
-				headers = append(headers, ut.Header{Key: k, Value: v})
-			}
-		}
-		got := ut.PerformRequest(h.Engine, r.Method, r.URL.RequestURI(), &ut.Body{Body: bytes.NewReader(raw), Len: len(raw)}, headers...)
-		if got.Code == http.StatusOK && r.URL.Path == "/v1/server/push" && dropAck != nil && dropAck(r, raw) {
-			con, _, err := w.(http.Hijacker).Hijack()
-			if err != nil {
-				t.Errorf("drop ACK: %v", err)
-				return
-			}
-			_ = con.Close()
-			return
-		}
-		for _, k := range []string{"Content-Type", "ETag"} {
-			if v := got.Header().Get(k); v != "" {
-				w.Header().Set(k, v)
-			}
-		}
-		w.WriteHeader(got.Code)
-		_, _ = w.Write(got.Body.Bytes())
-	}))
-	t.Cleanup(panel.Close)
+	panel := f.livePanel(dropAck)
 	conf := fmt.Sprintf("[panel]\nbase_url=%q\nserver_id=%d\nsecret_env=\"PPANEL_NODE_ACCEPT_SECRET\"\n[node]\nlisten=\"127.0.0.1\"\n", panel.URL, f.server.Id)
 	file := filepath.Join(dir, "terraris.toml")
 	if err := os.WriteFile(file, []byte(conf), 0600); err != nil {
@@ -183,10 +151,49 @@ func (f *ltsFixture) startTerraris(bin string, dropAck func(*http.Request, []byt
 	return address.String()
 }
 
+func (f *ltsFixture) livePanel(dropAck func(*http.Request, []byte) bool) *httptest.Server {
+	t := f.t
+	h := server.New(server.WithDisablePrintRoute(true))
+	routes.RegisterHandlers(h, f.routeDependencies())
+	panel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, "read", 400)
+			return
+		}
+		var headers []ut.Header
+		for _, k := range []string{"Content-Type", "Accept", "If-None-Match", "Idempotency-Key", "X-PPanel-Capabilities", "X-PPanel-Listener-Revision", "X-Node-Certificate-SHA256"} {
+			if v := r.Header.Get(k); v != "" {
+				headers = append(headers, ut.Header{Key: k, Value: v})
+			}
+		}
+		got := ut.PerformRequest(h.Engine, r.Method, r.URL.RequestURI(), &ut.Body{Body: bytes.NewReader(raw), Len: len(raw)}, headers...)
+		if got.Code == http.StatusOK && (r.URL.Path == "/v1/server/push" || strings.HasSuffix(r.URL.Path, "/traffic")) && dropAck != nil && dropAck(r, raw) {
+			con, _, err := w.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Errorf("drop ACK: %v", err)
+				return
+			}
+			_ = con.Close()
+			return
+		}
+		for _, k := range []string{"Content-Type", "ETag", "Idempotency-Key", "X-PPanel-Capabilities", "X-PPanel-Listener-Rollback"} {
+			if v := got.Header().Get(k); v != "" {
+				w.Header().Set(k, v)
+			}
+		}
+		w.WriteHeader(got.Code)
+		_, _ = w.Write(got.Body.Bytes())
+	}))
+	t.Cleanup(panel.Close)
+	return panel
+}
+
 type vlessProbe struct {
-	t        *testing.T
-	node     string
-	echoPort int
+	t            *testing.T
+	node         string
+	targetDomain string
+	echoPort     int
 }
 
 func newVLESSProbe(t *testing.T, nodeAddress string) *vlessProbe {
@@ -266,7 +273,13 @@ func (p *vlessProbe) connect(credential string) net.Conn {
 	request := append([]byte{0}, id...)
 	request = append(request, 0, 1)
 	request = binary.BigEndian.AppendUint16(request, uint16(p.echoPort))
-	request = append(request, 1, 127, 0, 0, 1, 'l', 't', 's')
+	if p.targetDomain == "" {
+		request = append(request, 1, 127, 0, 0, 1)
+	} else {
+		request = append(request, 2, byte(len(p.targetDomain)))
+		request = append(request, p.targetDomain...)
+	}
+	request = append(request, 'l', 't', 's')
 	if _, err := con.Write(request); err != nil {
 		_ = con.Close()
 		return nil

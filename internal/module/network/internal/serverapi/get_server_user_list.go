@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"uuid"
@@ -35,7 +36,7 @@ func placeholderServerUser() dto.ServerUser {
 
 func serverUserListCacheKey(serverID int64, protocol string) string {
 	key := fmt.Sprintf("%s%d:%s", node.ServerUserListCacheKey, serverID, protocol)
-	if protocol == Nowhere {
+	if typ, _ := node.SplitScope(protocol); typ == Nowhere {
 		return key + ":nw3"
 	}
 	return key
@@ -49,7 +50,7 @@ func serverUserListCacheKey(serverID int64, protocol string) string {
 func (s *Service) GetServerUserList(ctx context.Context, req *dto.GetServerUserListRequest, meta RequestMeta) (*dto.GetServerUserListResponse, ResponseMeta, error) {
 	log := logger.WithContext(ctx)
 	response := NewResponseMeta()
-	cacheKey := serverUserListCacheKey(req.ServerId, req.Protocol)
+	cacheKey := serverUserListCacheKey(req.ServerId, req.UserScope())
 	cache, err := s.deps.Redis.Get(ctx, cacheKey).Result()
 	if err != nil && !errors.Is(err, redis.Nil) {
 		// An unreadable cache must not cost the node its user list: fall
@@ -73,7 +74,7 @@ func (s *Service) GetServerUserList(ctx context.Context, req *dto.GetServerUserL
 		}
 		return resp, response, nil
 	}
-	list, err := s.rebuildUserList(ctx, req.ServerId, req.Protocol)
+	list, err := s.rebuildUserList(ctx, req.ServerId, req.UserScope())
 	if err != nil {
 		return nil, response, err
 	}
@@ -145,7 +146,7 @@ func (s *Service) buildUserList(ctx context.Context, serverID int64, protocol st
 	if len(users) == 0 {
 		users = []dto.ServerUser{placeholderServerUser()}
 	}
-	if protocol == Nowhere {
+	if typ, _ := node.SplitScope(protocol); typ == Nowhere {
 		for index := range users {
 			key, err := node.NowhereSharedKey(users[index].UUID)
 			if err != nil {
@@ -166,13 +167,46 @@ func (s *Service) buildUserList(ctx context.Context, serverID int64, protocol st
 // servable subscriptions of the plans scoped to its nodes, owned by enabled
 // accounts.
 func (s *Service) servedUsers(ctx context.Context, server *node.Server, protocol string) ([]dto.ServerUser, error) {
-	nodes, err := s.deps.Nodes.ListNodes(ctx, &node.FilterNodeParams{
+	typ, listenerID := node.SplitScope(protocol)
+	if server.ListenerMode {
+		if !strings.HasSuffix(protocol, "/"+strconv.FormatInt(server.ListenerRevision, 10)) {
+			return nil, node.ErrListenerConflict
+		}
+		if listenerID == "" {
+			return nil, node.ErrListenerConflict
+		}
+		list, e := server.UnmarshalProtocols()
+		if e != nil {
+			return nil, e
+		}
+		found := false
+		for _, p := range list {
+			if p.ListenerID == listenerID && p.Type == typ && p.Enable {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, node.ErrListenerMissing
+		}
+	}
+	var enabledNodes *bool
+	if listenerID != "" {
+		typ = "" // the server-scoped ID already identifies the protocol, including old type aliases
+
+		v := true
+		enabledNodes = &v
+	}
+	nodes, err := s.deps.Nodes.ListNodes(ctx, &node.FilterNodeParams{Enabled: enabledNodes,
 		ServerId: []int64{server.Id},
-		Protocol: protocol,
+		Protocol: typ, ListenerID: listenerID,
 	})
 	if err != nil {
 		logger.WithContext(ctx).Errorw("[GetServerUserList] list the server's nodes failed", logger.Field("error", err.Error()))
 		return nil, err
+	}
+	if listenerID != "" && len(nodes) == 0 {
+		return nil, nil
 	}
 	var nodeTag []string
 	var nodeIds []int64
@@ -206,15 +240,24 @@ func (s *Service) servedUsers(ctx context.Context, server *node.Server, protocol
 	for _, id := range enabledIDs {
 		enabled[id] = struct{}{}
 	}
+	var grants []node.ListenerGrant
 	users := make([]dto.ServerUser, 0, len(served))
 	for _, item := range served {
 		if _, ok := enabled[item.Subscription.UserId]; !ok {
 			continue
 		}
+		if listenerID != "" {
+			grants = append(grants, node.ListenerGrant{Revision: server.ListenerRevision, ServerID: server.Id, ListenerID: listenerID, SubscribeID: item.Subscription.Id, UserID: item.Subscription.UserId})
+		}
 		users = append(users, dto.ServerUser{
 			Id: item.Subscription.Id, UUID: item.Subscription.UUID,
 			SpeedLimit: item.Plan.SpeedLimit, DeviceLimit: item.Plan.DeviceLimit,
 		})
+	}
+	if len(grants) > 0 {
+		if err := s.deps.Listeners.RememberListenerGrants(ctx, grants); err != nil {
+			return nil, err
+		}
 	}
 	return users, nil
 }
@@ -273,7 +316,7 @@ func (s *Service) withoutPlaceholder(ctx context.Context, protocol string, users
 		return nil, err
 	}
 	expected := sub.UUID
-	if protocol == Nowhere {
+	if typ, _ := node.SplitScope(protocol); typ == Nowhere {
 		expected, err = node.NowhereSharedKey(expected)
 		if err != nil {
 			return nil, err

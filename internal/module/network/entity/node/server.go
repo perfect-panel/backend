@@ -13,16 +13,19 @@ import (
 // Server is a proxy server: its address and location, and the protocols it
 // offers, stored as JSON.
 type Server struct {
-	Id             int64      `gorm:"primary_key"`
-	Name           string     `gorm:"type:varchar(100);not null;default:'';comment:Server Name"`
-	Country        string     `gorm:"type:varchar(128);not null;default:'';comment:Country"`
-	City           string     `gorm:"type:varchar(128);not null;default:'';comment:City"`
-	Address        string     `gorm:"type:varchar(100);not null;default:'';comment:Server Address"`
-	Sort           int        `gorm:"type:int;not null;default:0;comment:Sort"`
-	Protocols      string     `gorm:"type:text;default:null;comment:Protocol"`
-	LastReportedAt *time.Time `gorm:"comment:Last Reported Time"`
-	CreatedAt      time.Time  `gorm:"<-:create;comment:Creation Time"`
-	UpdatedAt      time.Time  `gorm:"comment:Update Time"`
+	ListenerMode      bool       `gorm:"not null;default:false"`
+	ExpectedProtocols *string    `gorm:"-" json:"-"`
+	ListenerRevision  int64      `gorm:"not null;default:0"`
+	Id                int64      `gorm:"primary_key"`
+	Name              string     `gorm:"type:varchar(100);not null;default:'';comment:Server Name"`
+	Country           string     `gorm:"type:varchar(128);not null;default:'';comment:Country"`
+	City              string     `gorm:"type:varchar(128);not null;default:'';comment:City"`
+	Address           string     `gorm:"type:varchar(100);not null;default:'';comment:Server Address"`
+	Sort              int        `gorm:"type:int;not null;default:0;comment:Sort"`
+	Protocols         string     `gorm:"type:text;default:null;comment:Protocol"`
+	LastReportedAt    *time.Time `gorm:"comment:Last Reported Time"`
+	CreatedAt         time.Time  `gorm:"<-:create;comment:Creation Time"`
+	UpdatedAt         time.Time  `gorm:"comment:Update Time"`
 }
 
 func (*Server) TableName() string {
@@ -71,15 +74,23 @@ func (m *Server) BeforeUpdate(tx *gorm.DB) error {
 // MarshalProtocols stores list as the server's protocols. Every protocol
 // needs a type, and no type may appear twice.
 func (m *Server) MarshalProtocols(list []Protocol) error {
-	var validate = make(map[string]bool)
-	for _, protocol := range list {
-		if protocol.Type == "" {
+	types := map[string]bool{}
+	ids := map[string]bool{}
+	for _, p := range list {
+		typ := normalizeProtocolType(p.Type)
+		if typ == "" {
 			return errors.New("protocol type is required")
 		}
-		if _, exists := validate[protocol.Type]; exists {
-			return errors.New("duplicate protocol type: " + protocol.Type)
+		if !m.ListenerMode && types[typ] {
+			return errors.New("duplicate protocol type: " + p.Type)
 		}
-		validate[protocol.Type] = true
+		types[typ] = true
+		if m.ListenerRevision > 0 {
+			if !ValidListenerID(p.ListenerID) || ids[p.ListenerID] {
+				return ErrInvalidListener
+			}
+			ids[p.ListenerID] = true
+		}
 	}
 	data, err := json.Marshal(list)
 	if err != nil {
@@ -109,6 +120,8 @@ func (m *Server) UnmarshalProtocols() ([]Protocol, error) {
 // Protocol is one protocol a server offers, as stored in the server's
 // protocols JSON.
 type Protocol struct {
+	CertificateSlot string `json:"certificate_slot,omitempty"`
+	ListenerID      string `json:"listener_id,omitempty"`
 	// Common: the protocol type, such as shadowsocks, vless, vmess, hysteria2, tuic or nowhere.
 	Type string `json:"type"`
 	// Common: the inbound listening port.

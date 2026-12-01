@@ -27,7 +27,13 @@ type Snapshot struct {
 
 // Deps declares the subdomain's dependencies; the module facade forwards
 // them from the composition root.
+type ListenerStore interface {
+	ListenerAccount(context.Context, int64, string, int64) (*node.ListenerAccount, error)
+	RememberListenerGrants(context.Context, []node.ListenerGrant) error
+	ListenerOwners(context.Context, int64, string, int64, []int64) (map[int64]int64, error)
+}
 type Deps struct {
+	Listeners    ListenerStore
 	Reports      trafficagg.ReportStore
 	TrafficUsage subscription.TrafficUsage
 	Redis        *redis.Client
@@ -84,7 +90,7 @@ type ServerCache interface {
 // the old pin.
 type StatusRecorder interface {
 	UpdateStatusCache(ctx context.Context, serverId int64, status *node.Status) error
-	UpdateServerProtocolsIfCurrent(ctx context.Context, id int64, current, updated string) (bool, error)
+	UpdateServerProtocolsIfCurrent(ctx context.Context, id, revision int64, current, updated string) (bool, error)
 	ClearServerCache(ctx context.Context, serverId int64) error
 }
 

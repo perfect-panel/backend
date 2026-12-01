@@ -10,6 +10,8 @@ package config
 import (
 	"encoding/json"
 
+	v2bcfg "github.com/perfect-panel/backend/internal/infra/v2boardcfg"
+
 	"github.com/perfect-panel/backend/pkg/logger"
 	"github.com/perfect-panel/backend/pkg/orm"
 	"github.com/perfect-panel/backend/pkg/trace"
@@ -28,9 +30,10 @@ type Config struct {
 // Boot is the configuration fixed for the life of the process: the listener,
 // the connections and the secrets. Changing it takes a restart.
 type Boot struct {
-	Host  string `yaml:"Host" default:"0.0.0.0"`
-	Port  int    `yaml:"Port" default:"8080"`
-	Debug bool   `yaml:"Debug" default:"false"`
+	Legacy LegacyConfig `yaml:"Legacy,omitempty"`
+	Host   string       `yaml:"Host" default:"0.0.0.0"`
+	Port   int          `yaml:"Port" default:"8080"`
+	Debug  bool         `yaml:"Debug" default:"false"`
 	// TrustedProxies lists the reverse proxies (IP addresses or CIDRs) whose
 	// X-Forwarded-For and X-Real-IP headers name the real client. Empty means
 	// DefaultTrustedProxies; the entry "private" stands for those networks in a
@@ -52,6 +55,12 @@ type Boot struct {
 	Redis          RedisConfig         `yaml:"Redis"`
 	EdgeSubscribe  EdgeSubscribeConfig `yaml:"EdgeSubscribe"`
 	Administrator  AdministratorConfig `yaml:"Administrator"`
+}
+
+// LegacyConfig enables an explicitly selected legacy database and API format.
+type LegacyConfig struct {
+	Mode    string        `yaml:"Mode,omitempty"`
+	V2Board v2bcfg.Config `yaml:"V2Board,omitempty"`
 }
 
 // AdministratorConfig names the first administrator, whom the start seeds
@@ -350,6 +359,7 @@ func (n *NodeOutbound) Marshal() ([]byte, error) {
 }
 
 type File struct {
+	Legacy         LegacyConfig        `yaml:"Legacy,omitempty"`
 	Host           string              `yaml:"Host" default:"0.0.0.0"`
 	Port           int                 `yaml:"Port" default:"8080"`
 	Transport      TransportConfig     `yaml:"Transport"`

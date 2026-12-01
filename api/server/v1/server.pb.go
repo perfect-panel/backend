@@ -224,13 +224,15 @@ func (x *PushUserTrafficRequest) GetTraffic() []*UserTraffic {
 }
 
 type PushServerStatusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Cpu           float64                `protobuf:"fixed64,1,opt,name=cpu,proto3" json:"cpu,omitempty"`
-	Mem           float64                `protobuf:"fixed64,2,opt,name=mem,proto3" json:"mem,omitempty"`
-	Disk          float64                `protobuf:"fixed64,3,opt,name=disk,proto3" json:"disk,omitempty"`
-	UpdatedAt     int64                  `protobuf:"varint,4,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	ListenerRevision     int64                  `protobuf:"varint,5,opt,name=listener_revision,json=listenerRevision,proto3" json:"listener_revision,omitempty"`
+	ListenerCertificates map[string]string      `protobuf:"bytes,6,rep,name=listener_certificates,json=listenerCertificates,proto3" json:"listener_certificates,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Cpu                  float64                `protobuf:"fixed64,1,opt,name=cpu,proto3" json:"cpu,omitempty"`
+	Mem                  float64                `protobuf:"fixed64,2,opt,name=mem,proto3" json:"mem,omitempty"`
+	Disk                 float64                `protobuf:"fixed64,3,opt,name=disk,proto3" json:"disk,omitempty"`
+	UpdatedAt            int64                  `protobuf:"varint,4,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *PushServerStatusRequest) Reset() {
@@ -261,6 +263,20 @@ func (x *PushServerStatusRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use PushServerStatusRequest.ProtoReflect.Descriptor instead.
 func (*PushServerStatusRequest) Descriptor() ([]byte, []int) {
 	return file_api_server_v1_server_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PushServerStatusRequest) GetListenerRevision() int64 {
+	if x != nil {
+		return x.ListenerRevision
+	}
+	return 0
+}
+
+func (x *PushServerStatusRequest) GetListenerCertificates() map[string]string {
+	if x != nil {
+		return x.ListenerCertificates
+	}
+	return nil
 }
 
 func (x *PushServerStatusRequest) GetCpu() float64 {
@@ -1196,6 +1212,8 @@ type ServerProtocol struct {
 	CertMode                string                 `protobuf:"bytes,63,opt,name=cert_mode,json=certMode,proto3" json:"cert_mode,omitempty"`
 	CertDnsProvider         string                 `protobuf:"bytes,64,opt,name=cert_dns_provider,json=certDnsProvider,proto3" json:"cert_dns_provider,omitempty"`
 	CertDnsEnv              string                 `protobuf:"bytes,65,opt,name=cert_dns_env,json=certDnsEnv,proto3" json:"cert_dns_env,omitempty"`
+	ListenerId              string                 `protobuf:"bytes,66,opt,name=listener_id,json=listenerId,proto3" json:"listener_id,omitempty"`
+	CertificateSlot         string                 `protobuf:"bytes,67,opt,name=certificate_slot,json=certificateSlot,proto3" json:"certificate_slot,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -1685,6 +1703,20 @@ func (x *ServerProtocol) GetCertDnsEnv() string {
 	return ""
 }
 
+func (x *ServerProtocol) GetListenerId() string {
+	if x != nil {
+		return x.ListenerId
+	}
+	return ""
+}
+
+func (x *ServerProtocol) GetCertificateSlot() string {
+	if x != nil {
+		return x.CertificateSlot
+	}
+	return ""
+}
+
 // QueryServerProtocolConfigData is the strongly typed data payload returned
 // by GET /v2/server/{server_id}.
 type QueryServerProtocolConfigData struct {
@@ -1697,6 +1729,7 @@ type QueryServerProtocolConfigData struct {
 	Block                  []string               `protobuf:"bytes,6,rep,name=block,proto3" json:"block,omitempty"`
 	Outbound               []*Outbound            `protobuf:"bytes,7,rep,name=outbound,proto3" json:"outbound,omitempty"`
 	Protocols              []*ServerProtocol      `protobuf:"bytes,8,rep,name=protocols,proto3" json:"protocols,omitempty"`
+	ListenerRevision       int64                  `protobuf:"varint,10,opt,name=listener_revision,json=listenerRevision,proto3" json:"listener_revision,omitempty"`
 	Total                  int64                  `protobuf:"varint,9,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
@@ -1786,6 +1819,13 @@ func (x *QueryServerProtocolConfigData) GetProtocols() []*ServerProtocol {
 		return x.Protocols
 	}
 	return nil
+}
+
+func (x *QueryServerProtocolConfigData) GetListenerRevision() int64 {
+	if x != nil {
+		return x.ListenerRevision
+	}
+	return 0
 }
 
 func (x *QueryServerProtocolConfigData) GetTotal() int64 {
@@ -2140,13 +2180,18 @@ const file_api_server_v1_server_proto_rawDesc = "" +
 	"\x06upload\x18\x02 \x01(\x03R\x06upload\x12\x1a\n" +
 	"\bdownload\x18\x03 \x01(\x03R\bdownload\"Q\n" +
 	"\x16PushUserTrafficRequest\x127\n" +
-	"\atraffic\x18\x01 \x03(\v2\x1d.ppanel.server.v1.UserTrafficR\atraffic\"p\n" +
-	"\x17PushServerStatusRequest\x12\x10\n" +
+	"\atraffic\x18\x01 \x03(\v2\x1d.ppanel.server.v1.UserTrafficR\atraffic\"\xe0\x02\n" +
+	"\x17PushServerStatusRequest\x12+\n" +
+	"\x11listener_revision\x18\x05 \x01(\x03R\x10listenerRevision\x12x\n" +
+	"\x15listener_certificates\x18\x06 \x03(\v2C.ppanel.server.v1.PushServerStatusRequest.ListenerCertificatesEntryR\x14listenerCertificates\x12\x10\n" +
 	"\x03cpu\x18\x01 \x01(\x01R\x03cpu\x12\x10\n" +
 	"\x03mem\x18\x02 \x01(\x01R\x03mem\x12\x12\n" +
 	"\x04disk\x18\x03 \x01(\x01R\x04disk\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x04 \x01(\x03R\tupdatedAt\"6\n" +
+	"updated_at\x18\x04 \x01(\x03R\tupdatedAt\x1aG\n" +
+	"\x19ListenerCertificatesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"6\n" +
 	"\x06Result\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\rR\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"W\n" +
@@ -2230,7 +2275,7 @@ const file_api_server_v1_server_proto_rawDesc = "" +
 	"\bspider_x\x18& \x01(\tR\aspiderX\x12\x1a\n" +
 	"\bsettings\x18' \x01(\tR\bsettings\x12'\n" +
 	"\x0fstream_settings\x18( \x01(\tR\x0estreamSettings\x12\x14\n" +
-	"\x05rules\x18) \x03(\tR\x05rules\"\xe7\x11\n" +
+	"\x05rules\x18) \x03(\tR\x05rules\"\xb3\x12\n" +
 	"\x0eServerProtocol\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\rR\x04port\x12\x18\n" +
@@ -2308,7 +2353,10 @@ const file_api_server_v1_server_proto_rawDesc = "" +
 	"\tcert_mode\x18? \x01(\tR\bcertMode\x12*\n" +
 	"\x11cert_dns_provider\x18@ \x01(\tR\x0fcertDnsProvider\x12 \n" +
 	"\fcert_dns_env\x18A \x01(\tR\n" +
-	"certDnsEnv\"\x99\x03\n" +
+	"certDnsEnv\x12\x1f\n" +
+	"\vlistener_id\x18B \x01(\tR\n" +
+	"listenerId\x12)\n" +
+	"\x10certificate_slot\x18C \x01(\tR\x0fcertificateSlot\"\xc6\x03\n" +
 	"\x1dQueryServerProtocolConfigData\x128\n" +
 	"\x18traffic_report_threshold\x18\x01 \x01(\x03R\x16trafficReportThreshold\x12#\n" +
 	"\rpush_interval\x18\x02 \x01(\x03R\fpushInterval\x12#\n" +
@@ -2318,7 +2366,9 @@ const file_api_server_v1_server_proto_rawDesc = "" +
 	"\x03dns\x18\x05 \x03(\v2\x1d.ppanel.server.v1.DNSResolverR\x03dns\x12\x14\n" +
 	"\x05block\x18\x06 \x03(\tR\x05block\x126\n" +
 	"\boutbound\x18\a \x03(\v2\x1a.ppanel.server.v1.OutboundR\boutbound\x12>\n" +
-	"\tprotocols\x18\b \x03(\v2 .ppanel.server.v1.ServerProtocolR\tprotocols\x12\x14\n" +
+	"\tprotocols\x18\b \x03(\v2 .ppanel.server.v1.ServerProtocolR\tprotocols\x12+\n" +
+	"\x11listener_revision\x18\n" +
+	" \x01(\x03R\x10listenerRevision\x12\x14\n" +
 	"\x05total\x18\t \x01(\x03R\x05total\"\x96\x01\n" +
 	"!QueryServerProtocolConfigResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\rR\x04code\x12\x18\n" +
@@ -2358,7 +2408,7 @@ func file_api_server_v1_server_proto_rawDescGZIP() []byte {
 	return file_api_server_v1_server_proto_rawDescData
 }
 
-var file_api_server_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_api_server_v1_server_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_api_server_v1_server_proto_goTypes = []any{
 	(*OnlineUser)(nil),                        // 0: ppanel.server.v1.OnlineUser
 	(*PushOnlineUsersRequest)(nil),            // 1: ppanel.server.v1.PushOnlineUsersRequest
@@ -2382,32 +2432,34 @@ var file_api_server_v1_server_proto_goTypes = []any{
 	(*ClaimServerDeviceRequest)(nil),          // 19: ppanel.server.v1.ClaimServerDeviceRequest
 	(*ServerDeviceClaimData)(nil),             // 20: ppanel.server.v1.ServerDeviceClaimData
 	(*ClaimServerDeviceResponse)(nil),         // 21: ppanel.server.v1.ClaimServerDeviceResponse
-	nil,                                       // 22: ppanel.server.v1.ServerAliveListData.AliveEntry
-	(*structpb.Struct)(nil),                   // 23: google.protobuf.Struct
-	(*structpb.Value)(nil),                    // 24: google.protobuf.Value
+	nil,                                       // 22: ppanel.server.v1.PushServerStatusRequest.ListenerCertificatesEntry
+	nil,                                       // 23: ppanel.server.v1.ServerAliveListData.AliveEntry
+	(*structpb.Struct)(nil),                   // 24: google.protobuf.Struct
+	(*structpb.Value)(nil),                    // 25: google.protobuf.Value
 }
 var file_api_server_v1_server_proto_depIdxs = []int32{
 	0,  // 0: ppanel.server.v1.PushOnlineUsersRequest.users:type_name -> ppanel.server.v1.OnlineUser
 	2,  // 1: ppanel.server.v1.PushUserTrafficRequest.traffic:type_name -> ppanel.server.v1.UserTraffic
-	6,  // 2: ppanel.server.v1.ServerConfigData.basic:type_name -> ppanel.server.v1.ServerBasic
-	23, // 3: ppanel.server.v1.ServerConfigData.config:type_name -> google.protobuf.Struct
-	7,  // 4: ppanel.server.v1.GetServerConfigResponse.data:type_name -> ppanel.server.v1.ServerConfigData
-	9,  // 5: ppanel.server.v1.ServerUserListData.users:type_name -> ppanel.server.v1.ServerUser
-	10, // 6: ppanel.server.v1.GetServerUserListResponse.data:type_name -> ppanel.server.v1.ServerUserListData
-	24, // 7: ppanel.server.v1.Outbound.plugin_options:type_name -> google.protobuf.Value
-	24, // 8: ppanel.server.v1.ServerProtocol.plugin_options:type_name -> google.protobuf.Value
-	12, // 9: ppanel.server.v1.QueryServerProtocolConfigData.dns:type_name -> ppanel.server.v1.DNSResolver
-	13, // 10: ppanel.server.v1.QueryServerProtocolConfigData.outbound:type_name -> ppanel.server.v1.Outbound
-	14, // 11: ppanel.server.v1.QueryServerProtocolConfigData.protocols:type_name -> ppanel.server.v1.ServerProtocol
-	15, // 12: ppanel.server.v1.QueryServerProtocolConfigResponse.data:type_name -> ppanel.server.v1.QueryServerProtocolConfigData
-	22, // 13: ppanel.server.v1.ServerAliveListData.alive:type_name -> ppanel.server.v1.ServerAliveListData.AliveEntry
-	17, // 14: ppanel.server.v1.GetServerAliveListResponse.data:type_name -> ppanel.server.v1.ServerAliveListData
-	20, // 15: ppanel.server.v1.ClaimServerDeviceResponse.data:type_name -> ppanel.server.v1.ServerDeviceClaimData
-	16, // [16:16] is the sub-list for method output_type
-	16, // [16:16] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	22, // 2: ppanel.server.v1.PushServerStatusRequest.listener_certificates:type_name -> ppanel.server.v1.PushServerStatusRequest.ListenerCertificatesEntry
+	6,  // 3: ppanel.server.v1.ServerConfigData.basic:type_name -> ppanel.server.v1.ServerBasic
+	24, // 4: ppanel.server.v1.ServerConfigData.config:type_name -> google.protobuf.Struct
+	7,  // 5: ppanel.server.v1.GetServerConfigResponse.data:type_name -> ppanel.server.v1.ServerConfigData
+	9,  // 6: ppanel.server.v1.ServerUserListData.users:type_name -> ppanel.server.v1.ServerUser
+	10, // 7: ppanel.server.v1.GetServerUserListResponse.data:type_name -> ppanel.server.v1.ServerUserListData
+	25, // 8: ppanel.server.v1.Outbound.plugin_options:type_name -> google.protobuf.Value
+	25, // 9: ppanel.server.v1.ServerProtocol.plugin_options:type_name -> google.protobuf.Value
+	12, // 10: ppanel.server.v1.QueryServerProtocolConfigData.dns:type_name -> ppanel.server.v1.DNSResolver
+	13, // 11: ppanel.server.v1.QueryServerProtocolConfigData.outbound:type_name -> ppanel.server.v1.Outbound
+	14, // 12: ppanel.server.v1.QueryServerProtocolConfigData.protocols:type_name -> ppanel.server.v1.ServerProtocol
+	15, // 13: ppanel.server.v1.QueryServerProtocolConfigResponse.data:type_name -> ppanel.server.v1.QueryServerProtocolConfigData
+	23, // 14: ppanel.server.v1.ServerAliveListData.alive:type_name -> ppanel.server.v1.ServerAliveListData.AliveEntry
+	17, // 15: ppanel.server.v1.GetServerAliveListResponse.data:type_name -> ppanel.server.v1.ServerAliveListData
+	20, // 16: ppanel.server.v1.ClaimServerDeviceResponse.data:type_name -> ppanel.server.v1.ServerDeviceClaimData
+	17, // [17:17] is the sub-list for method output_type
+	17, // [17:17] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_api_server_v1_server_proto_init() }
@@ -2421,7 +2473,7 @@ func file_api_server_v1_server_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_server_v1_server_proto_rawDesc), len(file_api_server_v1_server_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

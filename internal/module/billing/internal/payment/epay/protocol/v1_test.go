@@ -58,13 +58,13 @@ func v1TestNotification(changes Params) url.Values {
 }
 
 func TestV1CanonicalizationAndGoldenSignature(t *testing.T) {
-	params := Params{"name": " 会员 A&B=+ ", "money": "1.00", "blank": " \t", "zero": "0", "empty": "", "sign": "ignored", "sign_type": "MD5"}
+	params := Params{"name": " 会员 A&B + ", "money": "1.00", "blank": " \t", "zero": "0", "empty": "", "sign": "ignored", "sign_type": "MD5"}
 	canonical, err := V1CanonicalString(params)
-	if err != nil || canonical != "blank= \t&money=1.00&name= 会员 A&B=+ &zero=0" {
+	if err != nil || canonical != "blank= \t&money=1.00&name= 会员 A&B + &zero=0" {
 		t.Fatalf("canonical=%q err=%v", canonical, err)
 	}
 	signature, err := v1Signature("test-v1-key", params)
-	if err != nil || signature != "d628ba977e11582794b8e4b146f67890" {
+	if err != nil || signature != "3832b71813813be2c00170fe18a4985f" {
 		t.Fatalf("signature=%s err=%v", signature, err)
 	}
 	v2, err := CanonicalString(params)

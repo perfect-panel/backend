@@ -36,3 +36,13 @@ func TestGeneratedServerKeysAreRandomHex(t *testing.T) {
 		}
 	}
 }
+
+func TestNewSS2022ListenersHaveIndependentKeys(t *testing.T) {
+	a := node.Protocol{Type: "shadowsocks", Cipher: "2022-blake3-aes-128-gcm"}
+	b := a
+	ensureShadowsocks2022ServerKey(&a, nil)
+	ensureShadowsocks2022ServerKey(&b, nil)
+	if len(a.ServerKey) != 16 || len(b.ServerKey) != 16 || a.ServerKey == b.ServerKey {
+		t.Fatal("new listener keys are not independent")
+	}
+}

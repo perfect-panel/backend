@@ -12,6 +12,7 @@ import (
 
 	"github.com/perfect-panel/backend/internal/module/billing/entity/order"
 	"github.com/perfect-panel/backend/internal/module/billing/entity/payment"
+	protocol "github.com/perfect-panel/backend/internal/module/billing/internal/payment"
 	"github.com/perfect-panel/backend/pkg/xerr"
 	"gorm.io/gorm"
 )
@@ -257,6 +258,25 @@ func TestCollectsNamesBillingsOwnPaymentMethods(t *testing.T) {
 	} {
 		if got := Collects(method); got != want {
 			t.Errorf("Collects(%q) = %t, want %t", method, got, want)
+		}
+	}
+}
+
+func TestGMPayReturnURLUsesConfiguredSiteOrPaymentDomain(t *testing.T) {
+	const target = "https://billing.example.test/orders"
+	for _, tc := range []struct {
+		sites, domain, target string
+		valid                 bool
+	}{
+		{"", "https://billing.example.test", target, true},
+		{"panel.example.test", "https://billing.example.test", target, false},
+		{"", "", target, false},
+		{"", "", "", true},
+		{"billing.example.test", "", target + "?tab=recent&view=compact", false},
+	} {
+		err := ValidateReturnURL(protocol.GMPay, tc.target, tc.sites, tc.domain)
+		if (err == nil) != tc.valid {
+			t.Fatalf("return %q, sites %q, payment domain %q: %v", tc.target, tc.sites, tc.domain, err)
 		}
 	}
 }

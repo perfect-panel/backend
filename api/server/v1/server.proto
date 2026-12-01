@@ -33,6 +33,8 @@ message PushUserTrafficRequest {
 }
 
 message PushServerStatusRequest {
+  int64 listener_revision = 5;
+  map<string,string> listener_certificates = 6;
   double cpu = 1;
   double mem = 2;
   double disk = 3;
@@ -205,6 +207,8 @@ message ServerProtocol {
   string cert_mode = 63;
   string cert_dns_provider = 64;
   string cert_dns_env = 65;
+  string listener_id = 66;
+  string certificate_slot = 67;
 }
 
 // QueryServerProtocolConfigData is the strongly typed data payload returned
@@ -218,6 +222,7 @@ message QueryServerProtocolConfigData {
   repeated string block = 6;
   repeated Outbound outbound = 7;
   repeated ServerProtocol protocols = 8;
+  int64 listener_revision = 10;
   int64 total = 9;
 }
 

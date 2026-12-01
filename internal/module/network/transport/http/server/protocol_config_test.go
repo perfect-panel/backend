@@ -42,7 +42,7 @@ func TestQueryServerProtocolConfig_rejectsANonNumericServerID(t *testing.T) {
 
 	resp := send(engine, http.MethodGet, "/v2/server/abc?secret_key="+testNodeSecret, nil)
 	assertText(t, resp, http.StatusBadRequest, "Invalid Params")
-	assertHeader(t, resp, "Vary", "Accept")
+	assertHeader(t, resp, "Vary", "Accept, X-PPanel-Capabilities")
 
 	resp = send(engine, http.MethodGet, "/v2/server/abc", nil, acceptProtobuf)
 	assertProtobufResult(t, resp, http.StatusBadRequest, http.StatusBadRequest, "Invalid Params")
@@ -64,7 +64,7 @@ func TestQueryServerProtocolConfig_requiresTheNodeSecret(t *testing.T) {
 
 			resp := send(engine, http.MethodGet, tc.target, nil)
 			assertText(t, resp, http.StatusUnauthorized, "Unauthorized")
-			assertHeader(t, resp, "Vary", "Accept")
+			assertHeader(t, resp, "Vary", "Accept, X-PPanel-Capabilities")
 			resp = send(engine, http.MethodGet, tc.target, nil, acceptProtobuf)
 			assertProtobufResult(t, resp, http.StatusUnauthorized, http.StatusUnauthorized, "Unauthorized")
 			assertFacadeNotCalled(t, svc)
@@ -103,7 +103,7 @@ func TestQueryServerProtocolConfig_answersJSONWithAnETagOfTheConfiguration(t *te
 	}
 	assertJSON(t, result.Data, string(data))
 	assertHeader(t, resp, "ETag", etag)
-	assertHeader(t, resp, "Vary", "Accept")
+	assertHeader(t, resp, "Vary", "Accept, X-PPanel-Capabilities")
 
 	resp = send(engine, http.MethodGet, protocolConfigTarget, nil, ifNoneMatch(etag))
 	assertStatus(t, resp, http.StatusNotModified)
@@ -139,7 +139,7 @@ func TestQueryServerProtocolConfig_answersProtobufWithAnETagOfTheBody(t *testing
 
 	resp := send(engine, http.MethodGet, protocolConfigTarget, nil, acceptProtobuf, ifNoneMatch("stale"))
 	assertProtobuf(t, resp, http.StatusOK, want)
-	assertHeader(t, resp, "Vary", "Accept")
+	assertHeader(t, resp, "Vary", "Accept, X-PPanel-Capabilities")
 	etag := string(resp.Header.Peek("ETag"))
 	if etag != httpx.GenerateETag(resp.Body()) {
 		t.Fatalf("ETag = %q, want the ETag of the protobuf body", etag)

@@ -114,6 +114,9 @@ GET /v1/public/user/subscribe github.com/perfect-panel/backend/internal/module/s
 GET /v1/public/user/subscribe_log github.com/perfect-panel/backend/internal/module/subscription/transport/http/public/user.GetSubscribeLogHandler
 GET /v1/public/user/withdrawal_log github.com/perfect-panel/backend/internal/module/billing/transport/http/public/user.QueryWithdrawalLogHandler
 GET /v2/server/:server_id github.com/perfect-panel/backend/internal/module/network/transport/http/server.QueryServerProtocolConfigHandler
+GET /v2/server/:server_id/listeners/:listener_id/users github.com/perfect-panel/backend/internal/module/network/transport/http/server.GetServerUserListHandler
+GET /v2/server/:server_id/listeners/:listener_id/config github.com/perfect-panel/backend/internal/module/network/transport/http/server.ListenerGetServerConfigHandler
+GET /v2/server/:server_id/listeners/:listener_id/alivelist github.com/perfect-panel/backend/internal/module/network/transport/http/server.GetServerAliveListHandler
 GET /v2/public/orders/:orderNo github.com/perfect-panel/backend/internal/module/billing/transport/http/public/order.V2GetOrderHandler
 GET /v2/public/orders/:orderNo/events github.com/perfect-panel/backend/internal/module/billing/transport/http/public/order.V2OrderEventsHandler
 POST /v1/server/online github.com/perfect-panel/backend/internal/module/network/transport/http/server.PushOnlineUsersHandler
@@ -193,6 +196,10 @@ POST /v1/public/user/unbind_telegram github.com/perfect-panel/backend/internal/m
 POST /v1/public/user/unsubscribe github.com/perfect-panel/backend/internal/module/subscription/transport/http/public/user.UnsubscribeHandler
 POST /v1/public/user/unsubscribe/pre github.com/perfect-panel/backend/internal/module/subscription/transport/http/public/user.PreUnsubscribeHandler
 POST /v1/public/user/verify_email github.com/perfect-panel/backend/internal/module/identity/transport/http/public/user.VerifyEmailHandler
+POST /v2/server/:server_id/listeners/:listener_id/online github.com/perfect-panel/backend/internal/module/network/transport/http/server.PushOnlineUsersHandler
+POST /v2/server/:server_id/listeners/:listener_id/traffic github.com/perfect-panel/backend/internal/module/network/transport/http/server.ServerPushUserTrafficHandler
+POST /v2/server/:server_id/listeners/:listener_id/device github.com/perfect-panel/backend/internal/module/network/transport/http/server.ClaimServerDeviceHandler
+POST /v2/server/:server_id/status github.com/perfect-panel/backend/internal/module/network/transport/http/server.ServerPushStatusHandler
 POST /v2/public/orders github.com/perfect-panel/backend/internal/module/billing/transport/http/public/order.V2CreateAndCheckoutHandler
 POST /v2/public/orders/:orderNo/checkout github.com/perfect-panel/backend/internal/module/billing/transport/http/public/order.V2CheckoutHandler
 POST /v2/public/orders/:orderNo/event-ticket github.com/perfect-panel/backend/internal/module/billing/transport/http/public/order.V2EventTicketHandler

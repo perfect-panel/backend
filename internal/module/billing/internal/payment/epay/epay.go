@@ -32,8 +32,7 @@ const defaultTimeout = 5 * time.Second
 // decodeQueryResponse parses a gateway query payload. A body that is not
 // JSON at all is evidence the gateway does not implement the query protocol,
 // so it maps to ErrQueryNotSupported instead of a fatal decode error —
-// otherwise a gateway serving HTML error pages on the query path would also
-// block signature-verified callbacks and close attempts.
+// allowing the client to try the alternate status endpoint.
 func decodeQueryResponse(name string, body []byte, target any) error {
 	if err := json.Unmarshal(body, target); err != nil {
 		var syntaxErr *json.SyntaxError
@@ -192,22 +191,29 @@ func (c *Client) CreatePayUrl(order Order) (string, error) {
 		return "", err
 	}
 	params := c.orderParams(order)
-	params["sign"] = c.createSign(params)
+	signature, err := c.createSign(params)
+	if err != nil {
+		return "", err
+	}
+	params["sign"] = signature
 	params["sign_type"] = "MD5"
 	return endpoint.String() + "?" + encodeParams(params), nil
 }
 
-func (c *Client) createSign(params map[string]string) string {
+func (c *Client) createSign(params map[string]string) (string, error) {
 	canonical, err := protocol.V1CanonicalString(params)
 	if err != nil {
-		return ""
+		return "", err
 	}
 	text := canonical + c.Key
-	return protocolkey.Md5Encode(text, false)
+	return protocolkey.Md5Encode(text, false), nil
 }
 
 func (c *Client) VerifySign(params map[string]string) bool {
-	expected := c.createSign(params)
+	expected, err := c.createSign(params)
+	if err != nil {
+		return false
+	}
 	received := strings.ToLower(params["sign"])
 	if len(expected) != len(received) || len(received) == 0 {
 		return false

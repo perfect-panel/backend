@@ -40,7 +40,7 @@ func (s *Service) GetServerAliveList(ctx context.Context, req *dto.GetServerUser
 	if req.ServerId <= 0 || req.Protocol == "" {
 		return nil, errors.New("invalid server scope")
 	}
-	ids, err := s.servedSubscriptionIDs(ctx, req.ServerId, req.Protocol)
+	ids, err := s.servedSubscriptionIDs(ctx, req.ServerId, req.UserScope())
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func (s *Service) ClaimServerDevice(ctx context.Context, req *dto.ClaimServerDev
 	// operation. A generation check before EVAL leaves a revocation/limit-change
 	// race; an invalidated attempt must not mutate the device set at all.
 	for range 3 {
-		index, err := s.servedUserIndex(ctx, req.ServerId, req.Protocol)
+		index, err := s.servedUserIndex(ctx, req.ServerId, req.UserScope())
 		if err != nil {
 			return nil, err
 		}

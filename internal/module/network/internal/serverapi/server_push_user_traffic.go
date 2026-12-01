@@ -8,6 +8,7 @@ import (
 	"github.com/perfect-panel/backend/pkg/timeutil"
 
 	dto "github.com/perfect-panel/backend/internal/module/network/contract"
+	"github.com/perfect-panel/backend/internal/module/network/entity/node"
 	"github.com/perfect-panel/backend/internal/module/network/internal/trafficagg"
 	"github.com/perfect-panel/backend/pkg/logger"
 )
@@ -32,6 +33,16 @@ func (s *Service) ServerPushUserTraffic(ctx context.Context, req *dto.ServerPush
 		ServedSubscriptions: s.servedSubscriptionIDs,
 	})
 	logs := dtoTrafficToAggregator(req.Traffic)
+	if req.ListenerID != "" {
+		account, e := s.deps.Listeners.ListenerAccount(ctx, req.ServerId, req.ListenerID, req.ConfigRevision)
+		if e != nil {
+			return e
+		}
+		return aggregator.AdmitListener(ctx, account, req.ReportID, logs, timeutil.Now(), s.deps.Listeners.ListenerOwners)
+	}
+	if serverInfo.ListenerMode {
+		return node.ErrListenerConflict
+	}
 	if req.ReportID != "" {
 		err = aggregator.AdmitIdentified(ctx, serverInfo, req.Protocol, req.ReportID, logs, timeutil.Now())
 	} else {

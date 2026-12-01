@@ -49,6 +49,10 @@ be HTTPS.
 Page checkout returns the existing `type=url` / `checkout_url` result. V1 uses
 `submit.php`; V2 uses `/api/pay/submit`. V2 page requests require an absolute HTTP(S)
 return URL (`returnUrl` on legacy checkout, `return_url` on the V2 order API).
+Use a return URL on one of the origins listed in the site host setting (or the payment
+method's domain when the site host setting is empty). The scheme and port must match.
+Use a path or a single query parameter. A literal ampersand in a return URL is rejected
+before checkout. Signed request values must not contain an embedded field boundary.
 Returning to the browser never settles the order. Use V2 page links promptly:
 their signatures carry the current timestamp; request checkout again for a new link.
 
@@ -80,9 +84,11 @@ parameters are rejected; amounts use integer minor units. Database or queue fail
 are not acknowledged as `success`; callback retries can restore queue delivery.
 
 V1 retains standard and EasyPay query compatibility and accepts integer/string
-`code` and `status`. When neither query endpoint is supported, a verified callback
-matching the local order remains sufficient. V1 has no standard remote close API;
-its existing extended wait and explicit cancellation policies remain in place.
+`code` and `status`. Automatic settlement and unmatched-payment records require a paid
+transaction matching the merchant, order, trade ID, payment type and amount.
+When a query is unsupported, unavailable or returns only a status, the callback
+remains unconfirmed. Reconcile the payment against the merchant ledger. V1 has no
+standard remote close API. Its extended wait and explicit cancellation policies still apply.
 
 V2 verifies every successful response using the platform RSA key and timestamp
 (300-second default skew). Query failures, 404s, HTML, and unsigned responses cannot

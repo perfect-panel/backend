@@ -348,6 +348,9 @@ func TestV2CheckoutHandlerResumesThePaymentOfAPendingOrder(t *testing.T) {
 	userOrder := f.userOrder(t, owner)
 	guestOrder, capability := f.guestOrder(t)
 
+	w := f.serve(owner, http.MethodPost, "/v2/public/orders/"+userOrder+"/checkout", `{"return_url":"https://panel.example.com/orders?tab=recent&view=compact"}`)
+	assertFailure(t, w, xerr.InvalidParams, "Param Error")
+
 	var resumed dto.V2OrderResponse
 	success(t, f.serve(owner, http.MethodPost, "/v2/public/orders/"+userOrder+"/checkout", `{"return_url":"https://panel.example.com/again"}`), &resumed)
 	assertCheckout(t, resumed, f.h.ReloadOrder(userOrder), "https://panel.example.com/again")

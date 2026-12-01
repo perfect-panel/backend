@@ -23,6 +23,8 @@ import (
 // optionalDependencies are the dependency fields the application leaves nil
 // on purpose, each with the reason.
 var optionalDependencies = map[string]string{
+	"application.legacy":   "only populated after a V2Board import",
+	"Routes.LegacyV2Board": "only registered in V2Board mode",
 	// The task worker's aggregator only flushes buckets; these apply to
 	// accepting a report, which the node API does with its own aggregator.
 	"tasks.Traffic.Aggregator.TrafficReportThreshold": "report-time only",

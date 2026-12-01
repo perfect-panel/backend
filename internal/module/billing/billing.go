@@ -7,7 +7,12 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"time"
+
+	"github.com/perfect-panel/backend/internal/module/identity/entity/user"
+	"github.com/perfect-panel/backend/pkg/xerr"
+	"gorm.io/gorm"
 
 	"github.com/perfect-panel/backend/internal/auth/ratelimit"
 	"github.com/perfect-panel/backend/internal/infra/rediskeys"
@@ -60,6 +65,8 @@ type Service interface {
 
 	// The user-facing order queries resolve the current user from the request
 	// context, enforce ownership and never expose referrer commission.
+	LegacyCheckout(ctx context.Context, req *dto.V2CreateOrderRequest, key string) (*dto.V2OrderResponse, error)
+	OwnOrderNumberByKey(ctx context.Context, key string) (string, error)
 	QueryOrderDetail(ctx context.Context, req *dto.QueryOrderDetailRequest) (*dto.OrderDetail, error)
 	QueryOrderList(ctx context.Context, req *dto.QueryOrderListRequest) (*dto.QueryOrderListResponse, error)
 
@@ -524,6 +531,30 @@ func (s *service) BatchDeleteCoupon(ctx context.Context, req *dto.BatchDeleteCou
 
 func (s *service) GetCouponList(ctx context.Context, req *dto.GetCouponListRequest) (*dto.GetCouponListResponse, error) {
 	return s.coupons.List(ctx, req)
+}
+
+func (s *service) LegacyCheckout(ctx context.Context, req *dto.V2CreateOrderRequest, key string) (*dto.V2OrderResponse, error) {
+	return s.v2.LegacyCheckout(ctx, req, key)
+}
+
+// OwnOrderNumberByKey resolves a legacy checkout draft to the exact order
+// created for this buyer. Empty means the draft has not been checked out.
+func (s *service) OwnOrderNumberByKey(ctx context.Context, key string) (string, error) {
+	u, ok := user.FromContext(ctx)
+	if !ok || u.Id <= 0 {
+		return "", xerr.NewErrCode(xerr.InvalidAccess)
+	}
+	o, err := s.orderRows.FindOneByIdempotencyKey(ctx, key)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if o.UserId != u.Id {
+		return "", xerr.NewErrCode(xerr.InvalidAccess)
+	}
+	return o.OrderNo, nil
 }
 
 func (s *service) QueryOrderDetail(ctx context.Context, req *dto.QueryOrderDetailRequest) (*dto.OrderDetail, error) {

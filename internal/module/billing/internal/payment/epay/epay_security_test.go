@@ -30,7 +30,11 @@ func TestVerifySignRejectsMissingAndInvalidSignatures(t *testing.T) {
 	if client.VerifySign(params) {
 		t.Fatal("invalid signature must be rejected")
 	}
-	params["sign"] = client.createSign(params)
+	valid, err := client.createSign(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	params["sign"] = valid
 	if !client.VerifySign(params) {
 		t.Fatal("valid signature must be accepted")
 	}
@@ -290,5 +294,18 @@ func TestQueryOrderDoesNotTreatOtherHTTPFailuresAsUnsupported(t *testing.T) {
 	client := NewClient("1001", server.URL, "secret", "alipay")
 	if _, err := client.QueryOrder(context.Background(), "order-1"); errors.Is(err, ErrQueryNotSupported) {
 		t.Fatal("only a 404 response may be treated as an unsupported query API")
+	}
+}
+
+func TestCreatePayURLRejectsAmbiguousSignedValues(t *testing.T) {
+	c := NewClient("1001", "https://pay.example", "sample", "alipay")
+	for _, o := range []Order{
+		{ReturnUrl: "https://panel.example/orders?tab=recent&view=compact"},
+		{Name: "plan &view=compact"},
+	} {
+		o.OrderNo, o.Amount = "order-1", 1000
+		if link, err := c.CreatePayUrl(o); err == nil || link != "" {
+			t.Fatal("expected an error and no signed payment URL")
+		}
 	}
 }

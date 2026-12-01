@@ -18,7 +18,21 @@ import (
 // Params contains scalar protocol values before URL encoding. Money stays a string.
 type Params map[string]string
 
-var parameterName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var (
+	parameterName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	fieldBoundary = regexp.MustCompile(`&[A-Za-z_][A-Za-z0-9_]*=`)
+)
+
+// EPay signs raw scalar values. An embedded field boundary would give the
+// same signed bytes more than one interpretation.
+func validateSignedFields(params Params) error {
+	for key, value := range params {
+		if !parameterName.MatchString(key) || fieldBoundary.MatchString(value) {
+			return fmt.Errorf("epay: ambiguous signed parameter %q", key)
+		}
+	}
+	return nil
+}
 
 // CanonicalString follows the reference PHP SDK: retain "0", omit whitespace-only
 // values, and preserve every byte of nonempty values. Do not URL-encode here.
@@ -42,6 +56,9 @@ func CanonicalString(params Params) (string, error) {
 }
 
 func signParams(key *rsa.PrivateKey, params Params) (string, error) {
+	if err := validateSignedFields(params); err != nil {
+		return "", err
+	}
 	canonical, err := CanonicalString(params)
 	if err != nil {
 		return "", err

@@ -183,7 +183,7 @@ func proxyFromNode(item *node.Node, userSecret string) (dto.EdgeManifestProxy, b
 		return dto.EdgeManifestProxy{}, false, "node protocol definition is invalid"
 	}
 	for _, protocol := range protocols {
-		if strings.EqualFold(strings.TrimSpace(protocol.Type), strings.TrimSpace(item.Protocol)) {
+		if node.MatchListener(protocol, item) {
 			return proxyFromProtocol(item, protocol, userSecret)
 		}
 	}
