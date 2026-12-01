@@ -139,8 +139,11 @@ func (request CreatePaymentRequest) params() (Params, error) {
 
 // Validate checks a create before the application persists its attempt fence.
 func (request CreatePaymentRequest) Validate() error {
-	_, err := request.params()
-	return err
+	params, err := request.params()
+	if err != nil {
+		return err
+	}
+	return validateSignedFields(params)
 }
 
 func (c *Client) CreatePayment(ctx context.Context, request CreatePaymentRequest) (*PaymentResult, error) {

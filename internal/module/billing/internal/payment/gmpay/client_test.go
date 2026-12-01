@@ -88,3 +88,27 @@ func TestGMPayMerchantConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestGMPayRejectsAmbiguousCreateBeforeSending(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("an invalid create reached the gateway")
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer server.Close()
+	c, err := NewClient(Config{URL: server.URL, PID: "1001", Secret: "sample"}, server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []CreateRequest{
+		{ReturnURL: "https://panel.example/orders?tab=recent&view=compact"},
+		{Subject: "A & B"},
+	} {
+		r.OrderID, r.Amount, r.Currency, r.NotifyURL = "order-1", 1000, "CNY", "https://panel.example/notify"
+		if err := r.Validate(); err == nil {
+			t.Fatal("accepted an ambiguous checkout before reserving a payment")
+		}
+		if result, err := c.Create(t.Context(), r); err == nil || result != nil {
+			t.Fatal("expected an error and no payment")
+		}
+	}
+}

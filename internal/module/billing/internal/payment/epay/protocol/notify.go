@@ -31,6 +31,9 @@ func (c *Client) VerifyNotification(values url.Values) (*Notification, error) {
 		}
 		params[key] = items[0]
 	}
+	if err := validateSignedFields(params); err != nil {
+		return nil, err
+	}
 	if err := c.verify(params); err != nil {
 		return nil, err
 	}

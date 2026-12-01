@@ -18,6 +18,7 @@ import (
 	"github.com/perfect-panel/backend/internal/module/billing/entity/order"
 	"github.com/perfect-panel/backend/internal/module/billing/entity/payment"
 	"github.com/perfect-panel/backend/internal/module/billing/internal/gateway"
+	paymentProtocol "github.com/perfect-panel/backend/internal/module/billing/internal/payment"
 	"github.com/perfect-panel/backend/internal/module/billing/internal/settle"
 	logEntity "github.com/perfect-panel/backend/internal/module/platform/entity/log"
 	"github.com/perfect-panel/backend/pkg/logger"
@@ -128,25 +129,27 @@ func (s *Service) notify(ctx context.Context, method *payment.Payment, n gateway
 	if !notice.Paid {
 		return notice, s.acknowledgeLifecycle(ctx, method, orderInfo, notice)
 	}
-	// From here the callback is authenticated and announces money the
-	// gateway collected. A payment that cannot settle its order is recorded
-	// before it is rejected: the rejection is all the gateway learns, and the
-	// record is what an operator refunds from.
-	if finished, err := finishedOrderDuplicate(ctx, orderInfo, notice.TradeNo); err != nil || finished {
-		if err != nil {
-			s.recordUnmatched(ctx, method, orderInfo, notice, "the finished order was paid with another trade")
+	// Unmatched records guide manual refunds. EPay must independently confirm
+	// the payment even when the local order can no longer settle.
+	rejectUnmatched := func(reason string, rejection error) (*gateway.Notice, error) {
+		if gw.Platform() == paymentProtocol.EPay {
+			if err := gw.ConfirmPayment(ctx, orderInfo, notice); err != nil {
+				return notice, err
+			}
 		}
-		return notice, gateway.InvalidCallback(err)
+		s.recordUnmatched(ctx, method, orderInfo, notice, reason)
+		return notice, rejection
+	}
+	if finished, err := finishedOrderDuplicate(ctx, orderInfo, notice.TradeNo); err != nil {
+		return rejectUnmatched("the finished order was paid with another trade", gateway.InvalidCallback(err))
+	} else if finished {
+		return notice, nil
 	}
 	if err := validateOrderCanSettle(orderInfo); err != nil {
-		s.recordUnmatched(ctx, method, orderInfo, notice, fmt.Sprintf("the order was already %s when the payment arrived", order.StatusName(orderInfo.Status)))
-		return notice, err
+		return rejectUnmatched(fmt.Sprintf("the order was already %s when the payment arrived", order.StatusName(orderInfo.Status)), err)
 	}
 	if orderInfo.TradeNo != "" && orderInfo.TradeNo != notice.TradeNo {
-		// The order holds another gateway payment: a second payment of the
-		// same order that settlement would refuse.
-		s.recordUnmatched(ctx, method, orderInfo, notice, "the order is bound to another trade")
-		return notice, errors.New("order trade number mismatch")
+		return rejectUnmatched("the order is bound to another trade", errors.New("order trade number mismatch"))
 	}
 	if err := validatePaymentExpectation(orderInfo, notice.Amount, notice.Currency); err != nil {
 		return notice, gateway.InvalidCallback(err)

@@ -14,11 +14,11 @@ import (
 // V1CanonicalString preserves whitespace-only values, unlike the V2 reference
 // SDK. Only empty strings, sign and sign_type are omitted. Values are not encoded.
 func V1CanonicalString(params Params) (string, error) {
+	if err := validateSignedFields(params); err != nil {
+		return "", err
+	}
 	keys := make([]string, 0, len(params))
 	for key, value := range params {
-		if !parameterName.MatchString(key) {
-			return "", fmt.Errorf("epay v1: invalid scalar parameter name %q", key)
-		}
 		if key != "sign" && key != "sign_type" && value != "" {
 			keys = append(keys, key)
 		}

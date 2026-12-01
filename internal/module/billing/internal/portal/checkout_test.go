@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/perfect-panel/backend/internal/infra/requestctx"
+	dto "github.com/perfect-panel/backend/internal/module/billing/contract"
 	"github.com/perfect-panel/backend/internal/module/billing/entity/order"
 	"github.com/perfect-panel/backend/internal/module/billing/internal/billingtest"
 	"github.com/perfect-panel/backend/internal/module/billing/internal/gateway"
@@ -370,5 +371,33 @@ func TestStripeCheckoutReusesTheOrdersIntent(t *testing.T) {
 	}
 	if key := fake.Keys()[o.OrderNo]; key != "sk_test" {
 		t.Fatalf("intent created with key %q, want the method's own key", key)
+	}
+}
+
+func TestEPayCheckoutRestrictsTheBuyerReturnURL(t *testing.T) {
+	f := newPortalFixture(t)
+	u, ctx := f.buyer(0, 0)
+	o := f.pendingOrder("order-redirect", u.Id, 1000, f.epay())
+	f.siteHost = "www.example.test\nhttps://mirror.example.test"
+	for _, raw := range []string{
+		"https://www.example.test/orders?tab=recent&view=compact",
+		"https://outside.example.test/orders", "https://www.example.test.outside.example.test/orders",
+		"http://www.example.test/orders", "https://www.example.test:8443/orders",
+		"https://user@www.example.test/orders", "//www.example.test/orders", "javascript:void(0)",
+	} {
+		result, err := f.svc.Checkout(ctx, &dto.CheckoutOrderRequest{OrderNo: o.OrderNo, ReturnUrl: raw})
+		assertCode(t, err, xerr.InvalidParams)
+		if result != nil {
+			t.Fatal("invalid return URL received a signed checkout link")
+		}
+	}
+	if saved := f.h.ReloadOrder(o.OrderNo); saved.PaymentCurrency != "" || saved.PaymentSession != "" || saved.TradeNo != "" {
+		t.Fatalf("rejected checkout changed the order: %+v", saved)
+	}
+	for _, raw := range []string{"https://WWW.example.test:443/orders?tab=recent", "https://mirror.example.test/orders?ref=terms%26conditions"} {
+		result, err := f.svc.Checkout(ctx, &dto.CheckoutOrderRequest{OrderNo: o.OrderNo, ReturnUrl: raw})
+		if err != nil || payURLParam(t, result, "return_url") != raw {
+			t.Fatalf("checkout of configured site: %v", err)
+		}
 	}
 }
