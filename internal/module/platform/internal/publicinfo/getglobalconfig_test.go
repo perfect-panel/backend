@@ -2,7 +2,9 @@ package publicinfo
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/perfect-panel/backend/internal/config"
@@ -115,5 +117,24 @@ func TestGetGlobalConfigCopiesTheRunningConfiguration(t *testing.T) {
 		t.Fatalf("invite = %+v", resp.Invite)
 	case resp.WebAd:
 		t.Fatal("web ads are on, want off")
+	}
+}
+
+func TestGetGlobalConfigKeepsThePaymentReturnPolicyPrivate(t *testing.T) {
+	resp, err := globalConfigService(&globalConfigSettings{}, GlobalConfigSnapshot{
+		Site: config.SiteConfig{SiteName: "Panel", PaymentReturnAnyOrigin: true},
+	}).GetGlobalConfig(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Site.PaymentReturnAnyOrigin != nil {
+		t.Fatalf("public site config exposes payment_return_any_origin = %v", *resp.Site.PaymentReturnAnyOrigin)
+	}
+	body, err := json.Marshal(resp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "payment_return_any_origin") {
+		t.Fatalf("public config JSON names the payment return policy: %s", body)
 	}
 }
