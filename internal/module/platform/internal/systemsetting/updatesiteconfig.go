@@ -13,8 +13,8 @@ import (
 func (s *Service) UpdateSiteConfig(ctx context.Context, req *dto.SiteConfig) error {
 	change := settingsChange{
 		category: "site",
-		next:     stringConfigFields(*req),
-		previous: previousFields(ctx, "site", s.GetSiteConfig, stringConfigFields),
+		next:     convertedConfigFields(*req),
+		previous: previousFields(ctx, "site", s.GetSiteConfig, convertedConfigFields),
 	}
 	if err := updateConfigFields(ctx, s.deps, change); err != nil {
 		logger.WithContext(ctx).Errorw("[UpdateSiteConfig] update site config error", logger.Field("error", err.Error()))

@@ -64,6 +64,8 @@ type SiteConfig struct {
 	Keywords   string `json:"keywords"`
 	CustomHTML string `json:"custom_html"`
 	CustomData string `json:"custom_data"`
+
+	PaymentReturnAnyOrigin *bool `json:"payment_return_any_origin,omitempty"`
 }
 
 type TosConfig struct {

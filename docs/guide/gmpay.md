@@ -14,7 +14,7 @@ Use the HTTPS base URL of the gateway, including its deployment path if applicab
 
 PPanel charges the order's fiat amount. Buyers choose their network and token at the hosted cashier. Checkout returns `type=url` and `checkout_url`. GMPay requires a fiat amount greater than 0.01.
 
-The return URL must use a configured site origin (or the payment method's domain if the site host setting is empty). Use a path or a single query parameter. GMPay signs raw fields, so the return URL and other signed values must be free of literal ampersands.
+The return URL must use a configured site origin (or the payment method's domain if the site host setting is empty), unless "Allow any payment return origin" is enabled in the site settings. Use a path or a single query parameter. GMPay signs raw fields, so the return URL and other signed values must be free of literal ampersands.
 
 Repeated checkout reuses the stored gateway trade ID and cashier link. If the create outcome is unknown, PPanel retains the attempt for a signed callback or manual reconciliation.
 

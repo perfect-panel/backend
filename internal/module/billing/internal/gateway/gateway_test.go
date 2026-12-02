@@ -274,9 +274,38 @@ func TestGMPayReturnURLUsesConfiguredSiteOrPaymentDomain(t *testing.T) {
 		{"", "", "", true},
 		{"billing.example.test", "", target + "?tab=recent&view=compact", false},
 	} {
-		err := ValidateReturnURL(protocol.GMPay, tc.target, tc.sites, tc.domain)
+		err := ValidateReturnURL(protocol.GMPay, tc.target, tc.sites, tc.domain, false)
 		if (err == nil) != tc.valid {
 			t.Fatalf("return %q, sites %q, payment domain %q: %v", tc.target, tc.sites, tc.domain, err)
+		}
+	}
+}
+
+func TestReturnURLAnyOriginOnlyLiftsTheOriginCheck(t *testing.T) {
+	for _, platform := range []protocol.Platform{protocol.EPay, protocol.GMPay} {
+		for _, tc := range []struct {
+			target string
+			valid  bool
+		}{
+			{"https://other.example.test/#/payment?order_no=1", true},
+			{"http://other.example.test:8888/orders", true},
+			{"https://203.0.113.7/orders", true},
+			{"", true},
+			{"https://other.example.test/orders?a=1&notify_url=x", false},
+			{"https://user@other.example.test/orders", false},
+			{"//other.example.test/orders", false},
+			{"javascript:void(0)", false},
+			{"ftp://other.example.test/orders", false},
+			{" https://other.example.test/orders", false},
+			{"https://other.example.test/a\\b", false},
+		} {
+			err := ValidateReturnURL(platform, tc.target, "www.example.test", "https://pay.example.test", true)
+			if (err == nil) != tc.valid {
+				t.Fatalf("%s return %q with any origin allowed: %v", platform, tc.target, err)
+			}
+		}
+		if err := ValidateReturnURL(platform, "https://other.example.test/orders", "www.example.test", "https://pay.example.test", false); err == nil {
+			t.Fatalf("%s accepted an unlisted origin with the setting off", platform)
 		}
 	}
 }

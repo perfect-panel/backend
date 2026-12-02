@@ -68,6 +68,9 @@ func newBillingModule(c config.Config, store repository.Store, queue *taskqueue.
 			CurrencyUnit:      func() string { return srv.Runtime.Config().Currency.Unit },
 			CurrencyAccessKey: func() string { return srv.Runtime.Config().Currency.AccessKey },
 			SiteHost:          func() string { return srv.Runtime.Config().Site.Host },
+			PaymentReturnAnyOrigin: func() bool {
+				return srv.Runtime.Config().Site.PaymentReturnAnyOrigin
+			},
 			// Guest purchases create an account, so they follow the
 			// registration Turnstile setting.
 			GuestVerification: func() billing.GuestVerification {

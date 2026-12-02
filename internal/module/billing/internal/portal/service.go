@@ -139,6 +139,8 @@ type Config struct {
 	// SiteHost is the configured public site host, the base of payment notify
 	// URLs when a method has no Domain.
 	SiteHost func() string
+
+	PaymentReturnAnyOrigin func() bool
 	// GuestVerification is the Turnstile policy for guest purchases, which
 	// create an account once paid and therefore follow the registration check.
 	GuestVerification func() GuestVerification
@@ -212,6 +214,10 @@ func (s *Service) siteName() string       { return snapshot(s.deps.Config.SiteNa
 func (s *Service) currencyUnit() string   { return snapshot(s.deps.Config.CurrencyUnit) }
 func (s *Service) currencyAccess() string { return snapshot(s.deps.Config.CurrencyAccessKey) }
 func (s *Service) siteHost() string       { return snapshot(s.deps.Config.SiteHost) }
+
+func (s *Service) anyReturnOrigin() bool {
+	return s.deps.Config.PaymentReturnAnyOrigin != nil && s.deps.Config.PaymentReturnAnyOrigin()
+}
 
 // snapshot reads an optional runtime-mutable setting.
 func snapshot(read func() string) string {
