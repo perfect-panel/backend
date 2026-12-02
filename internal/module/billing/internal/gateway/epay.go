@@ -250,18 +250,11 @@ func (g *epayGateway) ParseCallback(_ context.Context, n Notification) (*Notice,
 
 func (g *epayGateway) CheckOrder(*order.Order, *Notice) error { return nil }
 
-// ConfirmPayment re-queries the gateway. Only legacy V1 gateways without query
-// support may be accepted on the strength of the verified signature alone.
+// ConfirmPayment requires a matching transaction from the gateway before settlement.
 func (g *epayGateway) ConfirmPayment(ctx context.Context, o *order.Order, notice *Notice) error {
 	queried, err := g.queryOrder(ctx, o.OrderNo)
-	if g.v2 == nil && errors.Is(err, epay.ErrQueryNotSupported) {
-		logger.WithContext(ctx).Infow("[EPayNotify] Gateway does not support order query; accepting signature-verified callback",
-			logger.Field("orderNo", o.OrderNo),
-		)
-		return nil
-	}
 	if err != nil {
-		return err
+		return fmt.Errorf("EPay payment query: %w: %w", err, ErrUnconfirmed)
 	}
 	detail, _ := notice.detail.(epayNotice)
 	return g.validateQueried(queried, notice, detail.paymentType)
@@ -271,12 +264,8 @@ func (g *epayGateway) validateQueried(result *epay.QueryResult, notice *Notice, 
 	if result == nil || !result.Paid {
 		return errors.New("gateway order is not paid")
 	}
-	// Some compatible gateways expose only a payment status from their query
-	// endpoint. The callback is still signature-verified and its payment
-	// fields are validated before this point, so status confirmation is
-	// useful without pretending omitted fields were verified by the query.
 	if result.StatusOnly {
-		return nil
+		return fmt.Errorf("EPay query omitted transaction details: %w", ErrUnconfirmed)
 	}
 	return g.validateQueriedDetails(result, notice, paymentType)
 }

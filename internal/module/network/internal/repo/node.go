@@ -113,8 +113,12 @@ func (m *nodeRepo) ClearNodeUserListCaches(ctx context.Context, nodeIDs []int64,
 }
 
 func (m *nodeRepo) InsertServer(ctx context.Context, data *node.Server) error {
-	db := m.DB
-	return db.WithContext(ctx).Create(data).Error
+	return m.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(data).Error; err != nil {
+			return err
+		}
+		return syncListeners(tx, data, nil)
+	})
 }
 
 func (m *nodeRepo) FindOneServer(ctx context.Context, id int64) (*node.Server, error) {
@@ -127,25 +131,34 @@ func (m *nodeRepo) FindOneServer(ctx context.Context, id int64) (*node.Server, e
 // writes. last_reported_at is the nodes' heartbeat: a whole-row save wrote
 // back the value read at the start of the request over a heartbeat that
 // landed meanwhile.
-var serverAdminColumns = []string{"name", "country", "city", "address", "sort", "protocols"}
+var serverAdminColumns = []string{"listener_mode", "listener_revision", "name", "country", "city", "address", "sort", "protocols"}
 
 // UpdateServer stores an administrator's changes to the server: its
 // settings columns, zero values included, and updated_at.
 func (m *nodeRepo) UpdateServer(ctx context.Context, data *node.Server) error {
-	if _, err := m.FindOneServer(ctx, data.Id); err != nil {
-		return err
-	}
-	return m.DB.WithContext(ctx).Model(data).Select(serverAdminColumns).Updates(data).Error
+	return m.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		old, err := lockServer(tx, data.Id)
+		if err != nil {
+			return err
+		}
+		if old.ListenerRevision != max(0, data.ListenerRevision-1) || (data.ExpectedProtocols != nil && old.Protocols != *data.ExpectedProtocols) {
+			return node.ErrListenerConflict
+		}
+		if err := syncListeners(tx, data, old); err != nil {
+			return err
+		}
+		return tx.Model(data).Select(serverAdminColumns).Updates(data).Error
+	})
 }
 
 // UpdateServerProtocolsIfCurrent persists node-reported protocol metadata
 // without running the full-row server update hooks. The compare-and-swap guard
 // prevents a heartbeat based on stale data from overwriting a concurrent admin
 // configuration change.
-func (m *nodeRepo) UpdateServerProtocolsIfCurrent(ctx context.Context, id int64, current, updated string) (bool, error) {
+func (m *nodeRepo) UpdateServerProtocolsIfCurrent(ctx context.Context, id, revision int64, current, updated string) (bool, error) {
 	db := m.DB
 	result := db.WithContext(ctx).Model(&node.Server{}).
-		Where("id = ? AND protocols = ?", id, current).
+		Where("id = ? AND listener_revision = ? AND protocols = ?", id, revision, current).
 		UpdateColumns(map[string]any{
 			"protocols":  updated,
 			"updated_at": timeutil.Now(),
@@ -241,8 +254,16 @@ func (m *nodeRepo) DeleteServerConfigOverride(ctx context.Context, serverId int6
 }
 
 func (m *nodeRepo) InsertNode(ctx context.Context, data *node.Node) error {
-	db := m.DB
-	return db.WithContext(ctx).Create(data).Error
+	return m.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		server, err := lockServer(tx, data.ServerId)
+		if err != nil {
+			return err
+		}
+		if err := validateBinding(server, data); err != nil {
+			return err
+		}
+		return tx.Create(data).Error
+	})
 }
 
 func (m *nodeRepo) FindOneNode(ctx context.Context, id int64) (*node.Node, error) {
@@ -252,16 +273,51 @@ func (m *nodeRepo) FindOneNode(ctx context.Context, id int64) (*node.Node, error
 }
 
 // nodeAdminColumns are the node columns an administrator's update writes.
-var nodeAdminColumns = []string{"name", "tags", "port", "address", "server_id", "protocol", "enabled", "sort"}
+var nodeAdminColumns = []string{"listener_id", "name", "tags", "port", "address", "server_id", "protocol", "enabled", "sort"}
 
 // UpdateNode stores an administrator's changes to the node: its settings
 // columns, zero values included, and updated_at; the loaded Server
 // association, if any, is left alone.
 func (m *nodeRepo) UpdateNode(ctx context.Context, data *node.Node) error {
-	if _, err := m.FindOneNode(ctx, data.Id); err != nil {
-		return err
-	}
-	return m.DB.WithContext(ctx).Model(data).Select(nodeAdminColumns).Updates(data).Error
+	return m.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var current node.Node
+		if err := tx.Select("id", "server_id").First(&current, data.Id).Error; err != nil {
+			return err
+		}
+		if data.ExpectedServerID != nil && *data.ExpectedServerID != current.ServerId {
+			return node.ErrListenerConflict
+		}
+		var locked []node.Server
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id IN ?", []int64{current.ServerId, data.ServerId}).Order("id").Find(&locked).Error; err != nil {
+			return err
+		}
+		var server *node.Server
+		for i := range locked {
+			if locked[i].Id == data.ServerId {
+				server = &locked[i]
+			}
+		}
+		if server == nil {
+			return gorm.ErrRecordNotFound
+		}
+		// A move that won the race before these locks must be re-read by the caller.
+		var check node.Node
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "server_id").First(&check, data.Id).Error; err != nil {
+			return err
+		}
+		if check.ServerId != current.ServerId {
+			return node.ErrListenerConflict
+		}
+		if err := validateBinding(server, data); err != nil {
+			return err
+		}
+		res := tx.Model(data).Select(nodeAdminColumns).Updates(data)
+		if res.Error == nil && res.RowsAffected == 0 {
+			var n node.Node
+			return tx.First(&n, data.Id).Error
+		}
+		return res.Error
+	})
 }
 
 func (m *nodeRepo) DeleteNode(ctx context.Context, id int64) error {
@@ -427,12 +483,14 @@ func (m *nodeRepo) QueryServerSorts(ctx context.Context) ([]node.SortItem, error
 }
 
 func (m *nodeRepo) UpdateServerSort(ctx context.Context, id int64, sort int64) error {
-	server, err := m.FindOneServer(ctx, id)
-	if err != nil {
-		return err
-	}
-	server.Sort = int(sort)
-	return m.UpdateServer(ctx, server)
+	return m.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		server, err := lockServer(tx, id)
+		if err != nil {
+			return err
+		}
+		server.Sort = int(sort)
+		return tx.Model(server).Select("sort").Updates(server).Error
+	})
 }
 
 func (m *nodeRepo) nodeListQuery(ctx context.Context, params *node.FilterNodeParams) *gorm.DB {
@@ -460,8 +518,11 @@ func (m *nodeRepo) nodeListQuery(ctx context.Context, params *node.FilterNodePar
 	if len(params.Tag) > 0 {
 		query = query.Scopes(nodeInSet("tags", params.Tag))
 	}
+	if params.ListenerID != "" {
+		query = query.Where("listener_id = ?", params.ListenerID)
+	}
 	if params.Protocol != "" {
-		query = query.Where("protocol = ?", params.Protocol)
+		query = query.Where("protocol IN ?", node.ProtocolNames(params.Protocol))
 	}
 
 	if params.Enabled != nil {
@@ -527,12 +588,14 @@ func (m *nodeRepo) QueryNodeSorts(ctx context.Context) ([]node.SortItem, error) 
 }
 
 func (m *nodeRepo) UpdateNodeSort(ctx context.Context, id int64, sort int64) error {
-	n, err := m.FindOneNode(ctx, id)
-	if err != nil {
-		return err
-	}
-	n.Sort = int(sort)
-	return m.UpdateNode(ctx, n)
+	return m.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var n node.Node
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&n, id).Error; err != nil {
+			return err
+		}
+		n.Sort = int(sort)
+		return tx.Model(&n).Select("sort").Updates(&n).Error
+	})
 }
 
 func (m *nodeRepo) QueryNodeTags(ctx context.Context) ([]string, error) {

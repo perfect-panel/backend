@@ -52,7 +52,7 @@ func (s *Service) PushOnlineUsers(ctx context.Context, req *dto.OnlineUsersReque
 	}
 
 	log := logger.WithContext(ctx)
-	served, err := s.servedSubscriptionIDs(ctx, req.ServerId, req.Protocol)
+	served, err := s.servedSubscriptionIDs(ctx, req.ServerId, req.UserScope())
 	if err != nil {
 		log.Errorw("[PushOnlineUsers] resolve the served subscriptions failed", logger.Field("error", err.Error()))
 		return fmt.Errorf("resolve served subscriptions: %w", err)
@@ -85,7 +85,7 @@ func (s *Service) PushOnlineUsers(ctx context.Context, req *dto.OnlineUsersReque
 			logger.Field("sids", unservedSIDs),
 		)
 	}
-	if err := s.deps.Online.UpdateOnlineUserSubscribe(ctx, req.ServerId, req.Protocol, onlineUsers); err != nil {
+	if err := s.deps.Online.UpdateOnlineUserSubscribe(ctx, req.ServerId, req.Scope(), onlineUsers); err != nil {
 		log.Errorw("[PushOnlineUsers] cache operation error", logger.Field("error", err))
 		return err
 	}

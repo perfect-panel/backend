@@ -43,3 +43,15 @@ func (m *inboxRepo) FinishTrafficReport(ctx context.Context, key string) (bool, 
 	r := m.db.WithContext(ctx).Model(&inbox.TrafficReport{}).Where("report_key = ? AND usage_applied = ? AND completed = ?", key, true, false).Updates(map[string]any{"payload": nil, "completed": true})
 	return r.RowsAffected == 1, r.Error
 }
+
+func (m *inboxRepo) CheckTrafficReceipt(ctx context.Context, key, digest string) (bool, error) {
+	var r inbox.TrafficReport
+	result := m.db.WithContext(ctx).Select("digest").Where("report_key = ?", key).Limit(1).Find(&r)
+	if result.Error != nil || result.RowsAffected == 0 {
+		return false, result.Error
+	}
+	if r.Digest != digest {
+		return false, inbox.ErrTrafficReportConflict
+	}
+	return true, nil
+}

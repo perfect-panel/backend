@@ -23,6 +23,13 @@ Database:
   ConnMaxIdleTime: 300   # 秒
   SlowThreshold: 1000    # 慢查询阈值，毫秒
 
+# 从同一 MySQL/MariaDB 库中的 V2Board 迁移，仅在旧站切换时开启。
+# Database 指向旧库，停旧站写入，保留订阅域名。详见 docs/design/legacy-v2board.md。
+# Legacy:
+#   Mode: v2board
+#   V2Board:
+#     SettingsFile: /etc/ppanel/legacy/v2board.php
+
 Redis:
   Host: "localhost:6379"
   Username: ""   # ACL 用户名；留空使用 default 用户。

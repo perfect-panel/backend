@@ -320,3 +320,22 @@ func TestNestedFieldsAreExplicitlyUnsigned(t *testing.T) {
 		t.Fatalf("unsigned data boundary: %v", err)
 	}
 }
+
+func TestPaymentRequestsRejectAmbiguousFieldsBeforeSigning(t *testing.T) {
+	const target = "https://panel.example/orders?tab=recent&view=compact"
+	v1, v2 := v1TestClient(t), testClient(t)
+	v1Payment := V1Payment{Type: "alipay", OutTradeNo: "order-1", NotifyURL: "https://panel.example/notify", ReturnURL: target, Name: "plan", Money: "1.00"}
+	v2Payment := Payment{Type: v1Payment.Type, OutTradeNo: v1Payment.OutTradeNo, NotifyURL: v1Payment.NotifyURL, ReturnURL: target, Name: v1Payment.Name, Money: v1Payment.Money}
+	if form, err := v1.PagePayment(v1Payment); err == nil || form != nil {
+		t.Fatal("V1 page checkout signed ambiguous fields")
+	}
+	if form, err := v2.PagePayment(v2Payment); err == nil || form != nil {
+		t.Fatal("V2 page checkout signed ambiguous fields")
+	}
+	if err := (V1CreatePaymentRequest{V1Payment: v1Payment, ClientIP: "127.0.0.1"}).Validate(); err == nil {
+		t.Fatal("V1 API checkout accepted ambiguous fields before reserving a payment")
+	}
+	if err := (CreatePaymentRequest{Payment: v2Payment, Method: "jump", ClientIP: "127.0.0.1"}).Validate(); err == nil {
+		t.Fatal("V2 API checkout accepted ambiguous fields before reserving a payment")
+	}
+}

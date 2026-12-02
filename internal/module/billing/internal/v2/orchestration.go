@@ -94,10 +94,27 @@ func NewService(deps Deps) *Service {
 // creators still own pricing, inventory and coupon policy; this method only
 // gives them an idempotency context and immediately starts checkout.
 func (s *Service) CreateAndCheckout(ctx context.Context, req *dto.V2CreateOrderRequest, idempotencyKey string) (*dto.V2OrderResponse, error) {
-	currentUser := currentUser(ctx)
-	if err := validateV2CreateRequest(req, currentUser); err != nil {
+	if err := validateV2CreateRequest(req, currentUser(ctx)); err != nil {
 		return nil, err
 	}
+	return s.createAndCheckout(ctx, req, idempotencyKey)
+}
+
+// LegacyCheckout uses the same ledger and idempotency boundary. Older clients
+// can also pay for a subscription from their authenticated wallet (method -1).
+func (s *Service) LegacyCheckout(ctx context.Context, req *dto.V2CreateOrderRequest, key string) (*dto.V2OrderResponse, error) {
+	buyer := currentUser(ctx)
+	if buyer == nil {
+		return nil, xerr.NewErrCode(xerr.InvalidAccess)
+	}
+	if err := validateOrderFields(req, buyer, true); err != nil {
+		return nil, err
+	}
+	return s.createAndCheckout(ctx, req, key)
+}
+
+func (s *Service) createAndCheckout(ctx context.Context, req *dto.V2CreateOrderRequest, idempotencyKey string) (*dto.V2OrderResponse, error) {
+	currentUser := currentUser(ctx)
 	hash, err := requestHash(ctx, req)
 	if err != nil {
 		return nil, xerr.Wrapf(err, xerr.InvalidParams, "invalid order request")
@@ -541,7 +558,15 @@ func (s *Service) guestCheckoutToken(idempotencyKey string, orderInfo *order.Ord
 }
 
 func validateV2CreateRequest(req *dto.V2CreateOrderRequest, currentUser *user.User) error {
-	if req == nil || req.PaymentID <= 0 {
+	return validateOrderFields(req, currentUser, false)
+}
+
+func validateOrderFields(req *dto.V2CreateOrderRequest, currentUser *user.User, legacy bool) error {
+	if req == nil {
+		return xerr.NewErrCode(xerr.InvalidParams)
+	}
+	walletPurchase := legacy && currentUser != nil && req.PaymentID == -1 && strings.ToLower(strings.TrimSpace(req.Type)) != v2OrderTypeRecharge
+	if req.PaymentID <= 0 && !walletPurchase {
 		return xerr.Errorf(xerr.InvalidParams, "payment_id is required")
 	}
 	req.Type = strings.ToLower(strings.TrimSpace(req.Type))

@@ -157,6 +157,10 @@ func ensureShadowsocks2022ServerKey(protocol *node.Protocol, existing map[string
 			return
 		}
 	}
+	if strings.TrimSpace(protocol.ServerKey) == "" {
+		protocol.ServerKey = protocolkey.GenerateCipher(randomServerKeySeed(), length)
+		return
+	}
 	if len(protocol.ServerKey) != length {
 		protocol.ServerKey = protocolkey.GenerateCipher(protocol.ServerKey, length)
 	}

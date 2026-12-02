@@ -130,3 +130,10 @@ func TestServerDTOMapsTheStoredFields(t *testing.T) {
 		t.Fatalf("a server that never reported has report time %d", got.LastReportedAt)
 	}
 }
+
+func TestEmptyServerListAdvertisesListenerSupport(t *testing.T) {
+	resp, err := listServers(t.Context(), serverPage{}, nil, &dto.FilterServerListRequest{Page: 1, Size: 1})
+	if err != nil || !resp.ListenerIDSupported || len(resp.List) != 0 {
+		t.Fatalf("empty server list capabilities: %+v, %v", resp, err)
+	}
+}

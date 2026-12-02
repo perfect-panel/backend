@@ -61,6 +61,9 @@ func getServers(ctx context.Context) *lifecycle.Group {
 	// The wizard writes the file and reports once it is complete, or with
 	// the error that stopped its listener.
 	if initConfig(&c) {
+		if c.Legacy.Mode != "" {
+			log.Fatalf("Legacy mode requires Database and Redis configuration before starting")
+		}
 		status, engine := setup.Start(startConfigPath, c.Port)
 		if err := <-status; err != nil {
 			log.Fatalf("setup wizard: %v", err)
@@ -90,7 +93,7 @@ func getServers(ctx context.Context) *lifecycle.Group {
 		logger.Errorf("Logger setup failed: %v", err.Error())
 	}
 
-	return app.NewServices(c)
+	return app.NewServicesContext(ctx, c)
 }
 
 // createConfigFileIfMissing creates an empty configuration file, and its
@@ -160,6 +163,7 @@ func initConfig(c *config.Config) bool {
 	// Every boot setting the file already had is written back with the
 	// generated secret and the connections.
 	newConfig := config.File{
+		Legacy:         c.Legacy,
 		Host:           c.Host,
 		AppLocation:    c.AppLocation,
 		Port:           c.Port,

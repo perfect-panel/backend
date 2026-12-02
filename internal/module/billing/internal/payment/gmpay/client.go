@@ -106,6 +106,11 @@ func (r CreateRequest) Validate() error {
 	if r.OrderID == "" || len(r.OrderID) > 32 || r.Amount <= 1 || r.Currency == "" {
 		return errors.New("GMPay requires an order ID of up to 32 bytes and a fiat amount above 0.01")
 	}
+	for _, field := range []string{r.OrderID, r.Currency, r.Subject, r.NotifyURL, r.ReturnURL} {
+		if strings.Contains(field, "&") {
+			return errors.New("ambiguous GMPay request field")
+		}
+	}
 	if !validWebURL(r.NotifyURL, false) || (r.ReturnURL != "" && !validWebURL(r.ReturnURL, false)) {
 		return errors.New("invalid GMPay notification or return URL")
 	}
@@ -118,6 +123,9 @@ func validWebURL(raw string, httpsOnly bool) bool {
 }
 
 func (c *Client) Create(ctx context.Context, r CreateRequest) (*Order, error) {
+	if err := r.Validate(); err != nil {
+		return nil, err
+	}
 	// Form values keep the exact decimal representation used for the HMAC.
 	params := map[string]string{
 		"pid":          c.config.PID,

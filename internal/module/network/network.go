@@ -22,6 +22,7 @@ import (
 // Service is the only surface other code may depend on; the implementation
 // lives under internal/ where the compiler seals it off.
 type Service interface {
+	ResolveListener(context.Context, dto.ServerCommon, bool) (dto.ServerCommon, error)
 	// Admin-side server and node management.
 	CreateServer(ctx context.Context, req *dto.CreateServerRequest) error
 	UpdateServer(ctx context.Context, req *dto.UpdateServerRequest) error
@@ -140,6 +141,7 @@ func New(deps Deps) Service {
 			Subscriptions: deps.Subscription,
 		}),
 		api: serverapi.NewService(serverapi.Deps{
+			Listeners:    deps.Store.Node(),
 			Reports:      deps.Store.Inbox(),
 			TrafficUsage: deps.TrafficUsage,
 			Redis:        deps.Redis,
@@ -291,4 +293,8 @@ func (s *service) RecordDailyTrafficStatistics(ctx context.Context) error {
 
 func (s *service) PruneTrafficLogs(ctx context.Context, before time.Time) (int64, error) {
 	return s.stats.PruneTrafficLogs(ctx, before)
+}
+
+func (s *service) ResolveListener(ctx context.Context, r dto.ServerCommon, traffic bool) (dto.ServerCommon, error) {
+	return s.api.ResolveListener(ctx, r, traffic)
 }

@@ -10,6 +10,8 @@ import (
 	"context"
 	"fmt"
 
+	legacyhttp "github.com/perfect-panel/backend/internal/transport/http/v2board"
+
 	"github.com/pars-aria-labs/asynq"
 	"github.com/perfect-panel/backend/internal/app/state"
 	"github.com/perfect-panel/backend/internal/auth/ratelimit"
@@ -37,6 +39,7 @@ import (
 // runtime state and the seven module facades, from which the services the
 // process runs are built.
 type Application struct {
+	legacy *legacyhttp.Manifest
 	// DB is the application's connection pool; the readiness endpoint
 	// pings it. The modules reach the database through Store.
 	DB           *gorm.DB

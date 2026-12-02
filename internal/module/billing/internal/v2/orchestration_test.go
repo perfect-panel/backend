@@ -330,3 +330,21 @@ func TestValidateV2CreateRequestRejectsWrongOrderTypeFields(t *testing.T) {
 		t.Run(name, func(t *testing.T) { assertCode(t, validateV2CreateRequest(tt.req, tt.user), xerr.InvalidParams) })
 	}
 }
+
+func TestLegacyWalletPurchase(t *testing.T) {
+	buyer := &user.User{Id: 17}
+	req := &dto.V2CreateOrderRequest{Type: "renewal", UserSubscribeID: 4, Quantity: 1, PaymentID: -1}
+	if err := validateOrderFields(req, buyer, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateV2CreateRequest(req, buyer); err == nil {
+		t.Fatal("legacy method accepted by native V2 endpoint")
+	}
+	if err := validateOrderFields(req, nil, true); err == nil {
+		t.Fatal("anonymous wallet purchase accepted")
+	}
+	req = &dto.V2CreateOrderRequest{Type: "recharge", Amount: 100, PaymentID: -1}
+	if err := validateOrderFields(req, buyer, true); err == nil {
+		t.Fatal("wallet-funded recharge accepted")
+	}
+}

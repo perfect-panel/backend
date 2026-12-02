@@ -3,7 +3,6 @@ package callbacks
 import (
 	"context"
 	"errors"
-	"net/http"
 	"strings"
 	"testing"
 
@@ -67,7 +66,7 @@ func (m *memoryLog) unmatched(t *testing.T) (*logEntity.SystemLog, logEntity.Unm
 // the trade, the platform and what was collected, for the operator who
 // refunds it; the gateway's redeliveries add nothing.
 func TestNotifyRecordsAPaymentOfAClosedOrder(t *testing.T) {
-	method := epayMethod(epayQueryServer(t, http.NotFound))
+	method := confirmedEPayMethod(t)
 	closed := pendingOrder(method, 1000, "CNY")
 	closed.Status, closed.UserId = order.StatusClosed, 7
 	orders := &callbackOrders{order: closed}
@@ -98,7 +97,7 @@ func TestNotifyRecordsAPaymentOfAClosedOrder(t *testing.T) {
 // payment of the same order; a callback of a paid order bound to another
 // trade likewise. Both are recorded.
 func TestNotifyRecordsASecondPaymentOfAnOrder(t *testing.T) {
-	method := epayMethod(epayQueryServer(t, http.NotFound))
+	method := confirmedEPayMethod(t)
 	for name, tt := range map[string]struct {
 		status  uint8
 		invalid bool
@@ -133,7 +132,7 @@ func TestNotifyRecordsASecondPaymentOfAnOrder(t *testing.T) {
 // A settled duplicate of the finished order's own trade is no unmatched
 // payment, nor is a payment that settles.
 func TestNotifyDoesNotRecordSettlementsOrDuplicates(t *testing.T) {
-	method := epayMethod(epayQueryServer(t, http.NotFound))
+	method := confirmedEPayMethod(t)
 	logs := &memoryLog{}
 	finished := pendingOrder(method, 1000, "CNY")
 	finished.Status, finished.TradeNo = order.StatusFinished, "trade-1"
@@ -188,7 +187,7 @@ func TestNotifyRecordsAManualReviewInvoice(t *testing.T) {
 // and is still found again on redelivery. A log store that fails, or none
 // at all, leaves the rejection as it was.
 func TestNotifyRecordsGuestOrdersAndSurvivesLogFailures(t *testing.T) {
-	method := epayMethod(epayQueryServer(t, http.NotFound))
+	method := confirmedEPayMethod(t)
 	guest := pendingOrder(method, 1000, "CNY")
 	guest.Status = order.StatusClosed
 	logs := &memoryLog{}

@@ -95,6 +95,7 @@ type OutboxRepo interface {
 // at-least-once deliveries and reconciliation replays never apply the same
 // mutation twice.
 type TrafficReportReceipts interface {
+	CheckTrafficReceipt(context.Context, string, string) (bool, error)
 	AdmitTrafficReport(context.Context, *inbox.TrafficReport) error
 	PendingTrafficReports(context.Context, int64, time.Time, int) ([]inbox.TrafficReport, error)
 	ClaimTrafficReportUsage(context.Context, string) (bool, error)

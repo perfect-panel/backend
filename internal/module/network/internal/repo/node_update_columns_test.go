@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -125,5 +126,64 @@ func TestSaveServerConfigOverrideUpdatesInPlace(t *testing.T) {
 	}
 	if !got.CreatedAt.Equal(first.CreatedAt) {
 		t.Fatalf("created_at changed from %v to %v", first.CreatedAt, got.CreatedAt)
+	}
+}
+
+func TestStaleCertificatePinCannotOverwriteLaterListenerRevision(t *testing.T) {
+	db, _, repo := newNodeRepoWithCache(t)
+	ctx := t.Context()
+	s := &node.Server{Name: "edge", ListenerMode: true, ListenerRevision: 4, Protocols: "[]"}
+	if err := db.Create(s).Error; err != nil {
+		t.Fatal(err)
+	}
+	// A name-only edit can advance the revision while preserving identical JSON.
+	if err := db.Model(s).UpdateColumn("listener_revision", 5).Error; err != nil {
+		t.Fatal(err)
+	}
+	const changed = `[{"type":"vless"}]`
+	updated, err := repo.UpdateServerProtocolsIfCurrent(ctx, s.Id, 4, s.Protocols, changed)
+	if err != nil || updated {
+		t.Fatalf("stale revision accepted: %v %v", updated, err)
+	}
+	updated, err = repo.UpdateServerProtocolsIfCurrent(ctx, s.Id, 5, s.Protocols, changed)
+	if err != nil || !updated {
+		t.Fatalf("current revision rejected: %v %v", updated, err)
+	}
+}
+
+func TestRollbackCannotGiveRetiredTypeReceiptsToANewListener(t *testing.T) {
+	db, _, repo := newNodeRepoWithCache(t)
+	if err := db.AutoMigrate(&node.ListenerAccount{}); err != nil {
+		t.Fatal(err)
+	}
+	server := &node.Server{Name: "edge", ListenerMode: true, ListenerRevision: 1, Protocols: "[]"}
+	if err := db.Create(server).Error; err != nil {
+		t.Fatal(err)
+	}
+	a := node.ListenerAccount{ServerID: server.Id, ListenerID: "4afbb8a3-04fa-4440-aad8-47e3a1d09fab", Revision: 1, ReceiptScope: "vless", Protocol: "vless", Ratio: 1}
+	if err := db.Create(&a).Error; err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	server.ListenerMode = false
+	server.ListenerRevision = 2
+	if err := repo.UpdateServer(ctx, server); err != nil {
+		t.Fatal(err)
+	}
+	replacement := node.Protocol{ListenerID: "de298041-da57-4242-a32b-bd45da2b3838", Type: "vless", Ratio: 2}
+	server.ListenerRevision = 3
+	if err := server.MarshalProtocols([]node.Protocol{replacement}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpdateServer(ctx, server); !errors.Is(err, node.ErrListenerConflict) {
+		t.Fatalf("new listener reused old receipt scope: %v", err)
+	}
+	server.ListenerMode = true
+	if err := repo.UpdateServer(ctx, server); err != nil {
+		t.Fatal(err)
+	}
+	account, err := repo.ListenerAccount(ctx, server.Id, replacement.ListenerID, 3)
+	if err != nil || account.ReceiptScope != replacement.ListenerID {
+		t.Fatalf("replacement account: %+v %v", account, err)
 	}
 }

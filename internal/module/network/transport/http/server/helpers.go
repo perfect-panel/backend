@@ -16,6 +16,7 @@ import (
 	serverv1 "github.com/perfect-panel/backend/api/server/v1"
 	"github.com/perfect-panel/backend/internal/module/network"
 	dto "github.com/perfect-panel/backend/internal/module/network/contract"
+	"github.com/perfect-panel/backend/internal/module/network/entity/node"
 	"github.com/perfect-panel/backend/pkg/httpx"
 	"github.com/perfect-panel/backend/pkg/xerr"
 	"google.golang.org/protobuf/proto"
@@ -51,16 +52,31 @@ func ServerMiddleware(nodeSecret func() string) app.HandlerFunc {
 }
 
 func serverCommonRequest(ctx *app.RequestContext) (dto.ServerCommon, error) {
+	if v, ok := ctx.Get("resolvedListener"); ok {
+		return v.(dto.ServerCommon), nil
+	}
 	var serverID int64
-	if rawServerID := ctx.Query("server_id"); rawServerID != "" {
+	rawServerID := ctx.Param("server_id")
+	if rawServerID == "" {
+		rawServerID = ctx.Query("server_id")
+	}
+	if rawServerID != "" {
 		id, err := strconv.ParseInt(rawServerID, 10, 64)
 		if err != nil {
 			return dto.ServerCommon{}, err
 		}
 		serverID = id
 	}
-	return dto.ServerCommon{
-		Protocol:  ctx.Query("protocol"),
+	var revision int64
+	if id := ctx.Param("listener_id"); id != "" {
+		var err error
+		revision, err = strconv.ParseInt(string(ctx.GetHeader("X-PPanel-Listener-Revision")), 10, 64)
+		if err != nil || revision <= 0 {
+			return dto.ServerCommon{}, node.ErrInvalidListener
+		}
+	}
+	return dto.ServerCommon{ConfigRevision: revision,
+		ListenerID: ctx.Param("listener_id"), Protocol: ctx.Query("protocol"),
 		ServerId:  serverID,
 		SecretKey: ctx.Query("secret_key"),
 	}, nil
@@ -88,6 +104,15 @@ func writeHTTPResult(ctx *app.RequestContext, resp any, err error) {
 }
 
 func writeServerReportResult(ctx *app.RequestContext, err error) {
+	for _, e := range []struct {
+		cause  error
+		status int
+	}{{node.ErrListenerMissing, 404}, {node.ErrListenerConflict, 409}, {node.ErrInvalidListener, 400}} {
+		if errors.Is(err, e.cause) {
+			writeServerText(ctx, e.status, e.cause.Error())
+			return
+		}
+	}
 	if errors.Is(err, network.ErrInvalidReportID) {
 		writeParamError(ctx, err)
 		return
@@ -196,4 +221,28 @@ func ifNoneMatchForRepresentation(ifNoneMatch string, protobuf bool) string {
 		return ""
 	}
 	return ifNoneMatch
+}
+
+// ListenerScope runs after node authentication. Query parameters cannot override a path identity.
+func ListenerScope(s network.Service) app.HandlerFunc {
+	return func(c context.Context, ctx *app.RequestContext) {
+		req, err := serverCommonRequest(ctx)
+		if err != nil {
+			if ctx.Param("listener_id") != "" {
+				writeServerText(ctx, 400, "Invalid listener identity or revision")
+			} else {
+				writeParamError(ctx, err)
+			}
+			ctx.Abort()
+			return
+		}
+		req, err = s.ResolveListener(c, req, ctx.FullPath() == "/v2/server/:server_id/listeners/:listener_id/traffic")
+		if err != nil {
+			writeServerReportResult(ctx, err)
+			ctx.Abort()
+			return
+		}
+		ctx.Set("resolvedListener", req)
+		ctx.Next(c)
+	}
 }
