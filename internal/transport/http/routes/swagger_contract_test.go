@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	billingHTTP "github.com/perfect-panel/backend/internal/module/billing/transport/http"
 	notificationHTTP "github.com/perfect-panel/backend/internal/module/notification/transport/http"
 	"github.com/perfect-panel/backend/internal/transport/http/routes"
+	"github.com/perfect-panel/backend/internal/transport/http/v2board"
 )
 
 type swaggerDocument struct {
@@ -28,6 +30,7 @@ type swaggerOperation struct {
 	Summary    string                     `json:"summary"`
 	Tags       []string                   `json:"tags"`
 	Responses  map[string]json.RawMessage `json:"responses"`
+	Produces   []string                   `json:"produces"`
 	Parameters []swaggerParameter         `json:"parameters"`
 	Security   []map[string][]string      `json:"security"`
 }
@@ -46,6 +49,8 @@ func TestSwaggerCoversHertzRoutes(t *testing.T) {
 	// The Edge route is opt-in in production, but it is part of the complete
 	// documented API surface and is enabled for this contract test.
 	deps.Config.EdgeSubscribe.Enabled = true
+	// Include the fixed legacy subscription URL and the token-gated node API.
+	deps.LegacyV2Board = &v2board.Manifest{Timezone: "UTC", SubscribePath: "/api/v1/client/subscribe", TokenHash: strings.Repeat("0", 64)}
 
 	engine := server.New()
 	routes.RegisterHandlers(engine, deps)
@@ -109,20 +114,130 @@ func TestSwaggerCoversHertzRoutes(t *testing.T) {
 	}
 }
 
+// Optional legacy endpoints must not be mistaken for native PPanel APIs.
+func TestSwaggerV2BoardRoutesAreOptIn(t *testing.T) {
+	doc := readSwaggerDocument(t)
+	for _, tc := range []struct {
+		name     string
+		manifest *v2board.Manifest
+	}{
+		{"disabled", nil},
+		{"client only", &v2board.Manifest{Timezone: "UTC", SubscribePath: "/api/v1/client/subscribe"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			engine := server.New()
+			routes.RegisterHandlers(engine, routes.Dependencies{LegacyV2Board: tc.manifest})
+			registered := map[string]bool{}
+			for _, r := range engine.Routes() {
+				registered[routeKey(r.Method, normalizeHertzPath(r.Path))] = true
+			}
+			for path, methods := range doc.Paths {
+				for method, op := range methods {
+					if !isDocumentedHTTPMethod(strings.ToUpper(method)) {
+						continue
+					}
+					legacy := len(op.Tags) == 1 && op.Tags[0] == "v2board"
+					if legacy != (strings.HasPrefix(path, "/api/v1/") || strings.HasPrefix(path, "/api/v2/")) {
+						t.Errorf("wrong legacy scope for %s %s: %v", method, path, op.Tags)
+					}
+					if !legacy {
+						continue
+					}
+					node := strings.HasPrefix(path, "/api/v1/server/") || path == "/api/v2/server/config"
+					key := routeKey(strings.ToUpper(method), path)
+					if registered[key] != (tc.manifest != nil && !node) {
+						t.Errorf("unexpected route availability for %s", key)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestSwaggerV2BoardWireContract(t *testing.T) {
+	doc := readSwaggerDocument(t)
+	for _, tc := range []struct{ scheme, location, name string }{
+		{"V2BoardNodeToken", "query", "token"},
+		{"V2BoardAuthData", "query", "auth_data"},
+		{"BearerAuth", "header", "Authorization"},
+	} {
+		var scheme struct{ In, Name, Type string }
+		if err := json.Unmarshal(doc.SecurityDefinitions[tc.scheme], &scheme); err != nil {
+			t.Fatal(err)
+		}
+		if scheme.Type != "apiKey" || scheme.In != tc.location || scheme.Name != tc.name {
+			t.Errorf("unexpected %s authentication: %+v", tc.scheme, scheme)
+		}
+	}
+
+	for path, methods := range doc.Paths {
+		for _, op := range methods {
+			if slices.Contains(op.Tags, "v2board") {
+				checkLegacyAuthentication(t, path, op)
+			}
+		}
+	}
+
+	users := doc.Paths["/api/v1/server/UniProxy/user"]["get"]
+	if !slices.Contains(users.Produces, "application/x-msgpack") || !slices.Contains(users.Produces, "application/json") || users.Responses["304"] == nil {
+		t.Error("node user list must document MessagePack, JSON and conditional responses")
+	}
+	if doc.Paths["/api/v1/user/invite/save"]["get"].Responses["200"] != nil {
+		t.Error("the legacy adapter does not issue additional invite codes")
+	}
+}
+
+func checkLegacyAuthentication(t *testing.T, path string, op swaggerOperation) {
+	t.Helper()
+	var want []string
+	switch {
+	case strings.HasPrefix(path, "/api/v1/user/"):
+		want = []string{"BearerAuth", "V2BoardAuthData"}
+		if op.Responses["403"] == nil {
+			t.Errorf("%s is missing the expired-session response", path)
+		}
+	case strings.HasPrefix(path, "/api/v1/server/"), path == "/api/v2/server/config":
+		want = []string{"V2BoardNodeToken"}
+		if op.Responses["500"] == nil {
+			t.Errorf("%s is missing the legacy node authentication error", path)
+		}
+		required := map[string]bool{}
+		for _, p := range op.Parameters {
+			if p.In == "query" {
+				required[p.Name] = p.Required
+			}
+		}
+		if !required["node_id"] || required["node_type"] != strings.HasPrefix(path, "/api/v1/") {
+			t.Errorf("incorrect legacy node selectors for %s: %v", path, required)
+		}
+	}
+	var got []string
+	for _, alternative := range op.Security {
+		if len(alternative) != 1 {
+			t.Fatalf("%s must accept each credential independently: %v", path, op.Security)
+		}
+		for name := range alternative {
+			got = append(got, name)
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("%s security = %v, want %v", path, got, want)
+	}
+}
+
 func TestSwaggerScopesPartitionFullDocument(t *testing.T) {
 	root := projectRoot(t)
 	full := readSwaggerDocumentFile(t, filepath.Join(root, "ppanel.json"))
 	fullOperations := documentedOperations(full)
 	combined := make(map[string]bool)
 
-	for _, scope := range []string{"admin", "user", "common", "node", "edge"} {
-		file := filepath.Join(root, "build", "swagger", scope+".json")
-		if _, err := os.Stat(file); err != nil {
-			if os.IsNotExist(err) {
-				t.Skip("generated scoped Swagger documents are not present; run script/generate-swagger.sh")
-			}
-			t.Fatalf("stat scoped Swagger document: %v", err)
-		}
+	dir := filepath.Join(root, "build", "swagger")
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		t.Skip("generated scoped Swagger documents are not present; run script/generate-swagger.sh")
+	}
+	for _, scope := range []string{"admin", "user", "common", "node", "edge", "v2board"} {
+		file := filepath.Join(dir, scope+".json")
 		document := readSwaggerDocumentFile(t, file)
 		validateLocalReferences(t, document)
 		for routePath, methods := range document.Paths {

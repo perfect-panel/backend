@@ -359,6 +359,20 @@ func buildConfig(c *serverConfig, p *protocol, v2 bool) (map[string]any, error) 
 	return out, nil
 }
 
+// @Summary Get the V2Node configuration
+// @Description Uses the v2node mapping for node_id and returns the V2Node layout with protocol and network_settings.
+// @Tags v2board
+// @Produce json
+// @Security V2BoardNodeToken
+// @Param node_id query int64 true "Positive legacy node ID" minimum(1)
+// @Param If-None-Match header string false "ETag from a previous response in the same format"
+// @Success 200 {object} v2board.V2NodeConfig
+// @Success 304 "Unchanged, no response body"
+// @Header 200,304 {string} ETag "Cache validator for this representation"
+// @Failure 500 {object} v2board.ErrorResponse "Invalid node token, node ID or unknown node mapping"
+// @Failure 502 {object} v2board.ErrorResponse "Upstream request failed"
+// @Failure 501 {object} v2board.ErrorResponse "Unsupported node type or configuration"
+// @Router /api/v2/server/config [get]
 func buildV2(out map[string]any, p *protocol, mode int, tls any) error {
 	if st, ok := tls.(map[string]any); ok {
 		// v2board always sends these to v2node; REALITY ignores them.
@@ -555,6 +569,21 @@ func (s *shim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// @Summary Get the UniProxy node configuration
+// @Description Returns a flat, protocol-dependent object. Legacy VMess/VLESS network options use networkSettings. Only migrated node mappings can be read.
+// @Tags v2board
+// @Produce json
+// @Security V2BoardNodeToken
+// @Param node_id query int64 true "Positive legacy node ID" minimum(1)
+// @Param node_type query string true "Original node type" Enums(v2ray,vmess,vless,trojan,shadowsocks,hysteria,hysteria2,tuic,anytls,v2node)
+// @Param If-None-Match header string false "ETag from a previous response in the same format"
+// @Success 200 {object} v2board.UniProxyConfig
+// @Success 304 "Unchanged, no response body"
+// @Header 200,304 {string} ETag "Cache validator for this representation"
+// @Failure 500 {object} v2board.ErrorResponse "Invalid node token, node ID or unknown node mapping"
+// @Failure 502 {object} v2board.ErrorResponse "Upstream request failed"
+// @Failure 501 {object} v2board.ErrorResponse "Unsupported node type or configuration"
+// @Router /api/v1/server/UniProxy/config [get]
 func (s *shim) config(w http.ResponseWriter, r *http.Request, n NodeRef, v2 bool) {
 	c, p, err := s.fetchConfig(r.Context(), &n)
 	if err != nil {
@@ -571,6 +600,22 @@ func (s *shim) config(w http.ResponseWriter, r *http.Request, n NodeRef, v2 bool
 	writeTagged(w, r, b, "application/json")
 }
 
+// @Summary Get the legacy node user list
+// @Description Set X-Response-Format to msgpack for a MessagePack encoding of the same users object. Positive speed limits are reported in Mbps.
+// @Tags v2board
+// @Produce json,application/x-msgpack
+// @Security V2BoardNodeToken
+// @Param node_id query int64 true "Positive legacy node ID" minimum(1)
+// @Param node_type query string true "Original node type" Enums(v2ray,vmess,vless,trojan,shadowsocks,hysteria,hysteria2,tuic,anytls,v2node)
+// @Param If-None-Match header string false "ETag from a previous response in the same format"
+// @Param X-Response-Format header string false "Set to msgpack to request MessagePack"
+// @Success 200 {object} v2board.NodeUsers
+// @Success 304 "Unchanged, no response body"
+// @Header 200,304 {string} ETag "Cache validator for this representation"
+// @Failure 500 {object} v2board.ErrorResponse "Invalid node token, node ID or unknown node mapping"
+// @Failure 502 {object} v2board.ErrorResponse "Upstream request failed"
+// @Failure 501 {object} v2board.ErrorResponse "Unsupported node type or configuration"
+// @Router /api/v1/server/UniProxy/user [get]
 func (s *shim) users(w http.ResponseWriter, r *http.Request, n NodeRef) {
 	var resp struct {
 		Users []user `json:"users"`
@@ -604,6 +649,21 @@ func decode(w http.ResponseWriter, r *http.Request, out any) bool {
 	return true
 }
 
+// @Summary Report traffic from a legacy node
+// @Description JSON keys are user IDs and each value is exactly two nonnegative byte deltas in upload, download order. An empty body or [] is accepted. This legacy endpoint has no batch idempotency key.
+// @Tags v2board
+// @Accept json
+// @Produce json
+// @Security V2BoardNodeToken
+// @Param node_id query int64 true "Positive legacy node ID" minimum(1)
+// @Param node_type query string true "Original node type" Enums(v2ray,vmess,vless,trojan,shadowsocks,hysteria,hysteria2,tuic,anytls,v2node)
+// @Param report body v2board.TrafficReport false "Report keyed by decimal user ID"
+// @Success 200 {object} v2board.DataResponse{data=boolean}
+// @Failure 400 {object} v2board.ErrorResponse "Invalid report"
+// @Failure 500 {object} v2board.ErrorResponse "Invalid node token, node ID or unknown node mapping"
+// @Failure 502 {object} v2board.ErrorResponse "Upstream request failed"
+// @Failure 501 {object} v2board.ErrorResponse "Unsupported node type or configuration"
+// @Router /api/v1/server/UniProxy/push [post]
 func (s *shim) push(w http.ResponseWriter, r *http.Request, n NodeRef) {
 	var in map[string][]int64
 	if !decode(w, r, &in) {
@@ -634,6 +694,21 @@ func (s *shim) push(w http.ResponseWriter, r *http.Request, n NodeRef) {
 	writeOK(w)
 }
 
+// @Summary Report online addresses from a legacy node
+// @Description JSON keys are user IDs and each value is a list of IP strings. An optional _node suffix is stripped. Up to 10000 valid entries are forwarded. An empty body or [] is accepted.
+// @Tags v2board
+// @Accept json
+// @Produce json
+// @Security V2BoardNodeToken
+// @Param node_id query int64 true "Positive legacy node ID" minimum(1)
+// @Param node_type query string true "Original node type" Enums(v2ray,vmess,vless,trojan,shadowsocks,hysteria,hysteria2,tuic,anytls,v2node)
+// @Param report body v2board.OnlineReport false "Report keyed by decimal user ID"
+// @Success 200 {object} v2board.DataResponse{data=boolean}
+// @Failure 400 {object} v2board.ErrorResponse "Invalid report"
+// @Failure 500 {object} v2board.ErrorResponse "Invalid node token, node ID or unknown node mapping"
+// @Failure 502 {object} v2board.ErrorResponse "Upstream request failed"
+// @Failure 501 {object} v2board.ErrorResponse "Unsupported node type or configuration"
+// @Router /api/v1/server/UniProxy/alive [post]
 func (s *shim) alive(w http.ResponseWriter, r *http.Request, n NodeRef) {
 	var in map[string][]string
 	if !decode(w, r, &in) {
@@ -665,6 +740,18 @@ func (s *shim) alive(w http.ResponseWriter, r *http.Request, n NodeRef) {
 	writeOK(w)
 }
 
+// @Summary Get legacy online device counts
+// @Description Returns positive counts keyed by user ID in the alive object.
+// @Tags v2board
+// @Produce json
+// @Security V2BoardNodeToken
+// @Param node_id query int64 true "Positive legacy node ID" minimum(1)
+// @Param node_type query string true "Original node type" Enums(v2ray,vmess,vless,trojan,shadowsocks,hysteria,hysteria2,tuic,anytls,v2node)
+// @Success 200 {object} v2board.OnlineCounts
+// @Failure 500 {object} v2board.ErrorResponse "Invalid node token, node ID or unknown node mapping"
+// @Failure 502 {object} v2board.ErrorResponse "Upstream request failed"
+// @Failure 501 {object} v2board.ErrorResponse "Unsupported node type or configuration"
+// @Router /api/v1/server/UniProxy/alivelist [get]
 func (s *shim) aliveList(w http.ResponseWriter, r *http.Request, n NodeRef) {
 	var resp struct {
 		Alive map[string]int64 `json:"alive"`

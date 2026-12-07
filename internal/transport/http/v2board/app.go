@@ -728,13 +728,13 @@ type route struct {
 
 func (s *server) routes() map[string]route {
 	return map[string]route{
-		"guest/comm/config":             {"GET", false, func(context.Context, *request) (M, error) { return M{"data": s.cfg.Guest}, nil }},
+		"guest/comm/config":             {"GET", false, s.guestConfig},
 		"passport/auth/login":           {"POST", false, s.login},
 		"passport/auth/register":        {"POST", false, s.register},
 		"passport/auth/forget":          {"POST", false, s.forget},
 		"passport/comm/sendEmailVerify": {"POST", false, s.sendEmailVerify},
-		"passport/comm/pv":              {"POST", false, func(context.Context, *request) (M, error) { return M{"data": true}, nil }},
-		"user/comm/config":              {"GET", true, func(context.Context, *request) (M, error) { return M{"data": s.cfg.Comm}, nil }},
+		"passport/comm/pv":              {"POST", false, pageView},
+		"user/comm/config":              {"GET", true, s.commConfig},
 		"user/info":                     {"GET", true, s.info},
 		"user/checkLogin":               {"GET", true, s.checkLogin},
 		"user/getSubscribe":             {"GET", true, s.getSubscribe},
@@ -743,8 +743,8 @@ func (s *server) routes() map[string]route {
 		"user/plan/fetch":               {"GET", true, s.planFetch},
 		"user/notice/fetch":             {"GET", true, s.noticeFetch},
 		"user/invite/fetch":             {"GET", true, s.inviteFetch},
-		"user/invite/save":              {"GET", true, func(context.Context, *request) (M, error) { return nil, abort(500, "已达到创建数量上限") }},
-		"user/stat/getTrafficLog":       {"GET", true, func(context.Context, *request) (M, error) { return M{"data": []any{}}, nil }},
+		"user/invite/save":              {"GET", true, inviteSave},
+		"user/stat/getTrafficLog":       {"GET", true, trafficLog},
 		"user/coupon/check":             {"POST", true, s.couponCheck},
 		"user/order/save":               {"POST", true, s.orderSave},
 		"user/order/checkout":           {"POST", true, s.orderCheckout},
@@ -755,6 +755,60 @@ func (s *server) routes() map[string]route {
 		"user/order/getPaymentMethod":   {"GET", true, s.paymentMethods},
 	}
 }
+
+// @Summary Get public legacy site settings
+// @Description Returns the migrated site settings, including registration, email verification, branding and terms.
+// @Tags v2board
+// @Produce json
+// @Success 200 {object} v2board.DataResponse{data=v2board.GuestConfig}
+// @Router /api/v1/guest/comm/config [get]
+func (s *server) guestConfig(context.Context, *request) (M, error) {
+	return M{"data": s.cfg.Guest}, nil
+}
+
+// @Summary Acknowledge a legacy page view
+// @Description Compatibility response; always returns data=true for a valid request.
+// @Tags v2board
+// @Produce json
+// @Success 200 {object} v2board.DataResponse{data=boolean}
+// @Failure 422 {object} v2board.ErrorResponse "Invalid input"
+// @Router /api/v1/passport/comm/pv [post]
+func pageView(context.Context, *request) (M, error) { return M{"data": true}, nil }
+
+// @Summary Get legacy account site settings
+// @Description Returns migrated settings for Telegram, withdrawals, currency and commissions.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Success 200 {object} v2board.DataResponse{data=v2board.UserSiteConfig}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Router /api/v1/user/comm/config [get]
+func (s *server) commConfig(context.Context, *request) (M, error) { return M{"data": s.cfg.Comm}, nil }
+
+// @Summary Request an additional invite code
+// @Description Additional invite codes cannot be created by this adapter. An authenticated request always receives the legacy limit error.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 500 {object} v2board.ErrorResponse "Additional invite code limit reached"
+// @Router /api/v1/user/invite/save [get]
+func inviteSave(context.Context, *request) (M, error) {
+	return nil, abort(500, "已达到创建数量上限")
+}
+
+// @Summary Get the legacy traffic log placeholder
+// @Description Returns data=[] for compatibility. Per-period traffic entries are unavailable from this endpoint.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Success 200 {object} v2board.DataResponse{data=[]object}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Router /api/v1/user/stat/getTrafficLog [get]
+func trafficLog(context.Context, *request) (M, error) { return M{"data": []any{}}, nil }
 
 func credentials(r *request) (string, string, error) {
 	email, pw := strings.TrimSpace(r.in["email"]), r.in["password"]
@@ -795,6 +849,18 @@ func (s *server) signIn(ctx context.Context, r *request, path string, body M) (M
 	return M{"data": M{"token": token, "is_admin": 0, "auth_data": t.Token}}, nil
 }
 
+// @Summary Sign in with a legacy client
+// @Description Use data.auth_data for authenticated requests. data.token is the primary subscription token and may be empty.
+// @Tags v2board
+// @Description The adapter also accepts these fields in a JSON object or the query string.
+// @Accept x-www-form-urlencoded,mpfd,json
+// @Produce json
+// @Param email formData string true "Email address"
+// @Param password formData string true "Account password"
+// @Success 200 {object} v2board.DataResponse{data=v2board.SessionData}
+// @Failure 422 {object} v2board.ErrorResponse "Invalid input"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/passport/auth/login [post]
 func (s *server) login(ctx context.Context, r *request) (M, error) {
 	email, pw, err := credentials(r)
 	if err != nil {
@@ -803,6 +869,20 @@ func (s *server) login(ctx context.Context, r *request) (M, error) {
 	return s.signIn(ctx, r, "/v1/auth/login", M{"email": email, "password": pw})
 }
 
+// @Summary Register a legacy client account
+// @Description Returns the same session and subscription credentials as login. Invitation and verification requirements depend on the site settings.
+// @Tags v2board
+// @Description The adapter also accepts these fields in a JSON object or the query string.
+// @Accept x-www-form-urlencoded,mpfd,json
+// @Produce json
+// @Param email formData string true "Email address"
+// @Param password formData string true "Account password"
+// @Param invite_code formData string false "Invitation code"
+// @Param email_code formData string false "Email verification code"
+// @Success 200 {object} v2board.DataResponse{data=v2board.SessionData}
+// @Failure 422 {object} v2board.ErrorResponse "Invalid input"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/passport/auth/register [post]
 func (s *server) register(ctx context.Context, r *request) (M, error) {
 	email, pw, err := credentials(r)
 	if err == nil {
@@ -822,6 +902,18 @@ func (s *server) register(ctx context.Context, r *request) (M, error) {
 	return m, err
 }
 
+// @Summary Send an email verification code
+// @Description Requests a registration code by default or a password reset code when isforget is 1 or true.
+// @Tags v2board
+// @Description The adapter also accepts these fields in a JSON object or the query string.
+// @Accept x-www-form-urlencoded,mpfd,json
+// @Produce json
+// @Param email formData string true "Email address"
+// @Param isforget formData string false "Set to 1 or true for a password reset"
+// @Success 200 {object} v2board.DataResponse{data=boolean}
+// @Failure 422 {object} v2board.ErrorResponse "Invalid input"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/passport/comm/sendEmailVerify [post]
 func (s *server) sendEmailVerify(ctx context.Context, r *request) (M, error) {
 	email := strings.TrimSpace(r.in["email"])
 	if !strings.Contains(email, "@") {
@@ -837,6 +929,19 @@ func (s *server) sendEmailVerify(ctx context.Context, r *request) (M, error) {
 	return M{"data": true}, s.call(ctx, r, "POST", "/v1/common/send_code", M{"email": email, "type": kind}, nil)
 }
 
+// @Summary Reset a forgotten password
+// @Description Reset the account password using the email verification flow.
+// @Tags v2board
+// @Description The adapter also accepts these fields in a JSON object or the query string.
+// @Accept x-www-form-urlencoded,mpfd,json
+// @Produce json
+// @Param email formData string true "Account email address"
+// @Param password formData string true "New password"
+// @Param email_code formData string false "Password reset verification code, as required by the site"
+// @Success 200 {object} v2board.DataResponse{data=boolean}
+// @Failure 422 {object} v2board.ErrorResponse "Invalid input"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/passport/auth/forget [post]
 func (s *server) forget(ctx context.Context, r *request) (M, error) {
 	email, pw, err := credentials(r)
 	if err != nil {
@@ -845,6 +950,21 @@ func (s *server) forget(ctx context.Context, r *request) (M, error) {
 	return M{"data": true}, s.call(ctx, r, "POST", "/v1/auth/reset", M{"email": email, "password": pw, "code": r.in["email_code"]}, nil)
 }
 
+// @Summary Change the account password
+// @Description Requires the current password and the new password.
+// @Tags v2board
+// @Description The adapter also accepts these fields in a JSON object or the query string.
+// @Accept x-www-form-urlencoded,mpfd,json
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Param old_password formData string true "Current password"
+// @Param new_password formData string true "New password"
+// @Success 200 {object} v2board.DataResponse{data=boolean}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 422 {object} v2board.ErrorResponse "Invalid input"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/changePassword [post]
 func (s *server) changePassword(ctx context.Context, r *request) (M, error) {
 	err := s.call(ctx, r, "PUT", "/v1/public/user/password", M{"old_password": r.in["old_password"], "password": r.in["new_password"]}, nil)
 	var ue *upstreamError
@@ -854,11 +974,31 @@ func (s *server) changePassword(ctx context.Context, r *request) (M, error) {
 	return M{"data": true}, err
 }
 
+// @Summary Check the legacy login session
+// @Description Returns data.is_login=true for a valid session. An invalid session returns HTTP 403.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Success 200 {object} v2board.DataResponse{data=v2board.LoginState}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/checkLogin [get]
 func (s *server) checkLogin(ctx context.Context, r *request) (M, error) {
 	_, err := s.profile(ctx, r)
 	return M{"data": M{"is_login": true}}, err
 }
 
+// @Summary Get the legacy account profile
+// @Description Includes wallet amounts in minor currency units and the primary subscription's traffic limit in bytes. Timestamps are Unix seconds.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Success 200 {object} v2board.DataResponse{data=v2board.AccountInfo}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/info [get]
 func (s *server) info(ctx context.Context, r *request) (M, error) {
 	p, err := s.profile(ctx, r)
 	if err != nil {
@@ -899,6 +1039,16 @@ func (s *server) current(ctx context.Context, r *request) (*subscription, M, err
 	return sub, sub.Plan.as(l), err
 }
 
+// @Summary Get the primary legacy subscription
+// @Description Includes the subscription token, URL and usage counters u and d in bytes. With no subscription, the token is empty and the plan is omitted.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Success 200 {object} v2board.DataResponse{data=v2board.SubscriptionInfo}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/getSubscribe [get]
 func (s *server) getSubscribe(ctx context.Context, r *request) (M, error) {
 	p, err := s.profile(ctx, r)
 	if err != nil {
@@ -918,6 +1068,17 @@ func (s *server) getSubscribe(ctx context.Context, r *request) (M, error) {
 	return M{"data": m}, nil
 }
 
+// @Summary Rotate the primary subscription token
+// @Description Changes the token and returns the replacement subscription URL. Calling this GET invalidates the previous subscription credential.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Success 200 {object} v2board.DataResponse{data=string}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 404 {object} v2board.ErrorResponse "Resource no longer available"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/resetSecurity [get]
 func (s *server) resetSecurity(ctx context.Context, r *request) (M, error) {
 	sub, _, err := s.current(ctx, r)
 	if err != nil {
@@ -942,6 +1103,17 @@ func (s *server) resetSecurity(ctx context.Context, r *request) (M, error) {
 
 }
 
+// @Summary List legacy plans or get one plan
+// @Description Without id, data is an array of plans. With a positive id, data is one plan object. Plans use the same fields as getSubscribe.data.plan. Plan capacity is expressed in GiB.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Param id query integer false "Displayed legacy plan ID"
+// @Success 200 {object} v2board.DataResponse
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/plan/fetch [get]
 func (s *server) planFetch(ctx context.Context, r *request) (M, error) {
 	l, err := s.plans(ctx, r)
 	if err != nil {
@@ -969,6 +1141,20 @@ func (s *server) planFetch(ctx context.Context, r *request) (M, error) {
 	return M{"data": out}, nil
 }
 
+// @Summary List notices or get one notice
+// @Description Without id, data is a page of notices and total is the number available from the latest 100 announcements. With id, data is one notice and total is omitted.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Param id query integer false "Notice ID"
+// @Param current query integer false "Page number starting at 1"
+// @Param pageSize query integer false "Default 5 and capped at 100"
+// @Success 200 {object} v2board.NoticeResponse
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 404 {object} v2board.ErrorResponse "Resource no longer available"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/notice/fetch [get]
 func (s *server) noticeFetch(ctx context.Context, r *request) (M, error) {
 	type notice struct {
 		ID        int64  `json:"id"`
@@ -1007,6 +1193,16 @@ func (s *server) noticeFetch(ctx context.Context, r *request) (M, error) {
 	return M{"data": out[from:min(int64(len(out)), from+min(size, 100))], "total": len(out)}, nil
 }
 
+// @Summary Get invite codes and commission statistics
+// @Description Returns the existing referral code when available and a five-element stat array.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Success 200 {object} v2board.DataResponse{data=v2board.InviteInfo}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/invite/fetch [get]
 func (s *server) inviteFetch(ctx context.Context, r *request) (M, error) {
 	p, err := s.profile(ctx, r)
 	if err != nil {
@@ -1029,6 +1225,21 @@ func (s *server) inviteFetch(ctx context.Context, r *request) (M, error) {
 	return M{"data": M{"codes": codes, "stat": []int64{c.Registers, c.Total, 0, rate, p.Commission}}}, nil
 }
 
+// @Summary Check a coupon against a plan
+// @Description Quotes one unit of the specified plan. data.value is the calculated discount in minor currency units.
+// @Tags v2board
+// @Description The adapter also accepts these fields in a JSON object or the query string.
+// @Accept x-www-form-urlencoded,mpfd,json
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Param code formData string true "Coupon code"
+// @Param plan_id formData integer true "Plan ID to quote"
+// @Success 200 {object} v2board.DataResponse{data=v2board.CouponInfo}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 422 {object} v2board.ErrorResponse "Invalid input"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/coupon/check [post]
 func (s *server) couponCheck(ctx context.Context, r *request) (M, error) {
 	code := r.in["code"]
 	if code == "" {
@@ -1046,6 +1257,23 @@ func (s *server) couponCheck(ctx context.Context, r *request) (M, error) {
 
 var months = map[string]int64{"month_price": 1, "quarter_price": 3, "half_year_price": 6, "year_price": 12, "two_year_price": 24, "three_year_price": 36}
 
+// @Summary Create a legacy order draft
+// @Description Returns an opaque trade_no for checkout, checks, detail and cancellation. Unredeemed drafts expire after two hours. For a deposit, omit plan_id or use 0 and send deposit_amount. For a plan, supply its id and period.
+// @Tags v2board
+// @Description The adapter also accepts these fields in a JSON object or the query string.
+// @Accept x-www-form-urlencoded,mpfd,json
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Param plan_id formData integer false "Plan ID, or 0 for a deposit"
+// @Param deposit_amount formData integer false "Positive deposit in minor currency units, required for a deposit"
+// @Param period formData string false "Required for a plan: month_price, quarter_price, half_year_price, year_price, two_year_price, three_year_price, onetime_price or reset_price"
+// @Param coupon_code formData string false "Optional coupon for a plan purchase or renewal"
+// @Success 200 {object} v2board.DataResponse{data=string}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 422 {object} v2board.ErrorResponse "Invalid input"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/order/save [post]
 func (s *server) orderSave(ctx context.Context, r *request) (M, error) {
 	var nonce [16]byte
 	rand.Read(nonce[:])
@@ -1116,6 +1344,22 @@ func (s *server) orderSave(ctx context.Context, r *request) (M, error) {
 	return s.issueDraft(ctx, d)
 }
 
+// @Summary Pay a legacy draft or pending order
+// @Description type=-1 returns boolean true for a paid balance order. type=0 returns a QR payload and type=1 a redirect URL. A covered plan draft uses the wallet automatically. A native pending order uses its recorded payment method.
+// @Tags v2board
+// @Description The adapter also accepts these fields in a JSON object or the query string.
+// @Accept x-www-form-urlencoded,mpfd,json
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Param trade_no formData string true "Draft identifier or native order number"
+// @Param method formData integer false "Payment method ID, required for a draft not covered by the wallet"
+// @Success 200 {object} v2board.CheckoutResponse
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 422 {object} v2board.ErrorResponse "Invalid input"
+// @Failure 409 {object} v2board.ErrorResponse "Order conflict"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/order/checkout [post]
 func (s *server) orderCheckout(ctx context.Context, r *request) (M, error) {
 	trade, method := r.in["trade_no"], r.num("method")
 	d, ok := parseDraft(trade)
@@ -1234,6 +1478,17 @@ func (s *server) issueDraft(ctx context.Context, d *draft) (M, error) {
 	return M{"data": d.String()}, nil
 }
 
+// @Summary Get the legacy order status
+// @Description data is 0 for pending, 1 for paid, 2 for closed/cancelled or expired draft, and 3 for finished.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Param trade_no query string true "Draft identifier or native order number"
+// @Success 200 {object} v2board.DataResponse{data=integer}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/order/check [get]
 func (s *server) orderCheck(ctx context.Context, r *request) (M, error) {
 	o, d, err := s.lookup(ctx, r)
 	if err != nil {
@@ -1246,6 +1501,17 @@ func (s *server) orderCheck(ctx context.Context, r *request) (M, error) {
 	return M{"data": status}, err
 }
 
+// @Summary Get a legacy order or draft
+// @Description Returns the legacy order layout, including try_out_plan_id. Monetary amounts are in minor units and timestamps in Unix seconds.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Param trade_no query string true "Draft identifier or native order number"
+// @Success 200 {object} v2board.DataResponse{data=v2board.OrderInfo}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/order/detail [get]
 func (s *server) orderDetail(ctx context.Context, r *request) (M, error) {
 	o, d, err := s.lookup(ctx, r)
 	if err != nil {
@@ -1291,6 +1557,17 @@ func (s *server) orderDetail(ctx context.Context, r *request) (M, error) {
 	return M{"data": m}, nil
 }
 
+// @Summary List recent legacy orders
+// @Description Returns up to 100 materialized orders, most recent first. The optional status filter uses legacy status numbers.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Param status query integer false "Filter by status (0 pending, 1 paid, 2 closed, 3 finished)"
+// @Success 200 {object} v2board.DataResponse{data=[]v2board.OrderInfo}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/order/fetch [get]
 func (s *server) orderFetch(ctx context.Context, r *request) (M, error) {
 	orders, err := s.orders(ctx, r, 100)
 	if err != nil {
@@ -1309,6 +1586,21 @@ func (s *server) orderFetch(ctx context.Context, r *request) (M, error) {
 	return M{"data": out}, nil
 }
 
+// @Summary Cancel a pending legacy order or draft
+// @Description Returns true when the pending order or draft has been cancelled.
+// @Tags v2board
+// @Description The adapter also accepts these fields in a JSON object or the query string.
+// @Accept x-www-form-urlencoded,mpfd,json
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Param trade_no formData string true "Draft identifier or native order number"
+// @Success 200 {object} v2board.DataResponse{data=boolean}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 422 {object} v2board.ErrorResponse "Invalid input"
+// @Failure 409 {object} v2board.ErrorResponse "Order conflict"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/order/cancel [post]
 func (s *server) orderCancel(ctx context.Context, r *request) (M, error) {
 	o, d, err := s.lookup(ctx, r)
 	if err != nil {
@@ -1340,6 +1632,16 @@ func (s *server) orderCancel(ctx context.Context, r *request) (M, error) {
 	return M{"data": true}, nil
 }
 
+// @Summary List available external payment methods
+// @Description Returns positive payment IDs accepted by checkout. The wallet is applied automatically when applicable.
+// @Tags v2board
+// @Produce json
+// @Security BearerAuth
+// @Security V2BoardAuthData
+// @Success 200 {object} v2board.DataResponse{data=[]v2board.PaymentMethod}
+// @Failure 403 {object} v2board.ErrorResponse "Session missing, invalid or expired"
+// @Failure 500 {object} v2board.ErrorResponse "Legacy operation rejected or upstream request failed"
+// @Router /api/v1/user/order/getPaymentMethod [get]
 func (s *server) paymentMethods(ctx context.Context, r *request) (M, error) {
 	var l struct {
 		List []struct {

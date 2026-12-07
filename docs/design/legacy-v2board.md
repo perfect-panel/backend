@@ -35,6 +35,10 @@ Legacy:
 
 ## 兼容入口
 
+在后端仓库运行 `./script/generate-swagger.sh`，即可生成独立的 `build/swagger/v2board.json`。总文档 `ppanel.json` 也收录这些操作，标签为 `v2board`。合入 `main` 后，Swagger 同步工作流会将分组文件发布到前端文档仓库的 `docs/public/swagger/v2board.json`。
+
+文档列出兼容模式的固定路由。自定义订阅路径是 `GET /api/v1/client/subscribe` 的部署别名；只有迁移时配置了旧节点令牌，才会注册 UniProxy 和 V2Node 节点接口。用户接口接受登录返回的 `auth_data`，可以放在 `Authorization` 请求头，也可以通过 `auth_data` 参数传递。节点接口使用查询参数 `token` 传旧节点令牌，订阅下载使用用户的订阅 token。旧客户端的 POST 表单在 Swagger 中按表单参数展示，也可用相同字段名提交 JSON。
+
 | 用途 | 入口与行为 |
 |---|---|
 | 订阅 | 原站配置的固定路径（默认 `/api/v1/client/subscribe?token=…`）使用 PPanel 的订阅分发器。兼容模式同时接受已导入的自定义路径与默认的 V2Board 路径，即使之后调整原生订阅路径。保留旧域名的 DNS、证书与代理规则。订阅内容由 PPanel 的客户端模板生成。 |

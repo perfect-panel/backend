@@ -30,5 +30,6 @@ generate user --tags user
 generate common --tags common
 generate node --tags node
 generate edge --tags edge
+generate v2board --tags v2board
 
 cp "${OUTPUT_ROOT}/ppanel.json" ppanel.json

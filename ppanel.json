@@ -11,7 +11,7 @@
     ],
     "swagger": "2.0",
     "info": {
-        "description": "HTTP API for PPanel's Hertz server. Application errors are returned in the response code and message fields.",
+        "description": "HTTP API for PPanel's Hertz server. Native application errors are returned in the response code and message fields. The v2board endpoints require Legacy.Mode=v2board and use legacy HTTP statuses and response bodies. Legacy node endpoints also require a migrated node token.",
         "title": "PPanel API",
         "contact": {},
         "version": "1.0"
@@ -87,6 +87,2123 @@
                         "description": "Not Found",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/client/subscribe": {
+            "get": {
+                "description": "Fixed client URL when Legacy.Mode=v2board. The configured legacy subscription path is also registered as an alias. Supply the original subscription token in the query or token header; the header takes precedence.",
+                "produces": [
+                    "text/plain",
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Download a legacy V2Board subscription",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Legacy subscription token, required unless supplied in the token header",
+                        "name": "token",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Alternative subscription token",
+                        "name": "token",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional flag passed to the selected client template",
+                        "name": "flag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional type passed to the selected client template",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "User agent used for client template selection",
+                        "name": "User-Agent",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Rendered subscription",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "headers": {
+                            "subscription-userinfo": {
+                                "type": "string",
+                                "description": "Subscription traffic and expiry metadata"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "429": {
+                        "description": "Fetch limit exceeded",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Subscription unavailable",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/guest/comm/config": {
+            "get": {
+                "description": "Returns the migrated site settings, including registration, email verification, branding and terms.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get public legacy site settings",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/v2board.GuestConfig"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/passport/auth/forget": {
+            "post": {
+                "description": "Reset the account password using the email verification flow.\nThe adapter also accepts these fields in a JSON object or the query string.",
+                "consumes": [
+                    "application/x-www-form-urlencoded",
+                    "multipart/form-data",
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Reset a forgotten password",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Account email address",
+                        "name": "email",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "New password",
+                        "name": "password",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Password reset verification code, as required by the site",
+                        "name": "email_code",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/passport/auth/login": {
+            "post": {
+                "description": "Use data.auth_data for authenticated requests. data.token is the primary subscription token and may be empty.\nThe adapter also accepts these fields in a JSON object or the query string.",
+                "consumes": [
+                    "application/x-www-form-urlencoded",
+                    "multipart/form-data",
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Sign in with a legacy client",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Email address",
+                        "name": "email",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Account password",
+                        "name": "password",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/v2board.SessionData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/passport/auth/register": {
+            "post": {
+                "description": "Returns the same session and subscription credentials as login. Invitation and verification requirements depend on the site settings.\nThe adapter also accepts these fields in a JSON object or the query string.",
+                "consumes": [
+                    "application/x-www-form-urlencoded",
+                    "multipart/form-data",
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Register a legacy client account",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Email address",
+                        "name": "email",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Account password",
+                        "name": "password",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Invitation code",
+                        "name": "invite_code",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Email verification code",
+                        "name": "email_code",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/v2board.SessionData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/passport/comm/pv": {
+            "post": {
+                "description": "Compatibility response; always returns data=true for a valid request.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Acknowledge a legacy page view",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/passport/comm/sendEmailVerify": {
+            "post": {
+                "description": "Requests a registration code by default or a password reset code when isforget is 1 or true.\nThe adapter also accepts these fields in a JSON object or the query string.",
+                "consumes": [
+                    "application/x-www-form-urlencoded",
+                    "multipart/form-data",
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Send an email verification code",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Email address",
+                        "name": "email",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Set to 1 or true for a password reset",
+                        "name": "isforget",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/server/UniProxy/alive": {
+            "post": {
+                "security": [
+                    {
+                        "V2BoardNodeToken": []
+                    }
+                ],
+                "description": "JSON keys are user IDs and each value is a list of IP strings. An optional _node suffix is stripped. Up to 10000 valid entries are forwarded. An empty body or [] is accepted.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Report online addresses from a legacy node",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Positive legacy node ID",
+                        "name": "node_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "v2ray",
+                            "vmess",
+                            "vless",
+                            "trojan",
+                            "shadowsocks",
+                            "hysteria",
+                            "hysteria2",
+                            "tuic",
+                            "anytls",
+                            "v2node"
+                        ],
+                        "type": "string",
+                        "description": "Original node type",
+                        "name": "node_type",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "description": "Report keyed by decimal user ID",
+                        "name": "report",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.OnlineReport"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid report",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Invalid node token, node ID or unknown node mapping",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "501": {
+                        "description": "Unsupported node type or configuration",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/server/UniProxy/alivelist": {
+            "get": {
+                "security": [
+                    {
+                        "V2BoardNodeToken": []
+                    }
+                ],
+                "description": "Returns positive counts keyed by user ID in the alive object.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get legacy online device counts",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Positive legacy node ID",
+                        "name": "node_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "v2ray",
+                            "vmess",
+                            "vless",
+                            "trojan",
+                            "shadowsocks",
+                            "hysteria",
+                            "hysteria2",
+                            "tuic",
+                            "anytls",
+                            "v2node"
+                        ],
+                        "type": "string",
+                        "description": "Original node type",
+                        "name": "node_type",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.OnlineCounts"
+                        }
+                    },
+                    "500": {
+                        "description": "Invalid node token, node ID or unknown node mapping",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "501": {
+                        "description": "Unsupported node type or configuration",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/server/UniProxy/config": {
+            "get": {
+                "security": [
+                    {
+                        "V2BoardNodeToken": []
+                    }
+                ],
+                "description": "Returns a flat, protocol-dependent object. Legacy VMess/VLESS network options use networkSettings. Only migrated node mappings can be read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get the UniProxy node configuration",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Positive legacy node ID",
+                        "name": "node_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "v2ray",
+                            "vmess",
+                            "vless",
+                            "trojan",
+                            "shadowsocks",
+                            "hysteria",
+                            "hysteria2",
+                            "tuic",
+                            "anytls",
+                            "v2node"
+                        ],
+                        "type": "string",
+                        "description": "Original node type",
+                        "name": "node_type",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ETag from a previous response in the same format",
+                        "name": "If-None-Match",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.UniProxyConfig"
+                        },
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "Cache validator for this representation"
+                            }
+                        }
+                    },
+                    "304": {
+                        "description": "Unchanged, no response body",
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "Cache validator for this representation"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Invalid node token, node ID or unknown node mapping",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "501": {
+                        "description": "Unsupported node type or configuration",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/server/UniProxy/push": {
+            "post": {
+                "security": [
+                    {
+                        "V2BoardNodeToken": []
+                    }
+                ],
+                "description": "JSON keys are user IDs and each value is exactly two nonnegative byte deltas in upload, download order. An empty body or [] is accepted. This legacy endpoint has no batch idempotency key.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Report traffic from a legacy node",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Positive legacy node ID",
+                        "name": "node_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "v2ray",
+                            "vmess",
+                            "vless",
+                            "trojan",
+                            "shadowsocks",
+                            "hysteria",
+                            "hysteria2",
+                            "tuic",
+                            "anytls",
+                            "v2node"
+                        ],
+                        "type": "string",
+                        "description": "Original node type",
+                        "name": "node_type",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "description": "Report keyed by decimal user ID",
+                        "name": "report",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.TrafficReport"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid report",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Invalid node token, node ID or unknown node mapping",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "501": {
+                        "description": "Unsupported node type or configuration",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/server/UniProxy/user": {
+            "get": {
+                "security": [
+                    {
+                        "V2BoardNodeToken": []
+                    }
+                ],
+                "description": "Set X-Response-Format to msgpack for a MessagePack encoding of the same users object. Positive speed limits are reported in Mbps.",
+                "produces": [
+                    "application/json",
+                    "application/x-msgpack"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get the legacy node user list",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Positive legacy node ID",
+                        "name": "node_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "v2ray",
+                            "vmess",
+                            "vless",
+                            "trojan",
+                            "shadowsocks",
+                            "hysteria",
+                            "hysteria2",
+                            "tuic",
+                            "anytls",
+                            "v2node"
+                        ],
+                        "type": "string",
+                        "description": "Original node type",
+                        "name": "node_type",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ETag from a previous response in the same format",
+                        "name": "If-None-Match",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Set to msgpack to request MessagePack",
+                        "name": "X-Response-Format",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.NodeUsers"
+                        },
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "Cache validator for this representation"
+                            }
+                        }
+                    },
+                    "304": {
+                        "description": "Unchanged, no response body",
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "Cache validator for this representation"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Invalid node token, node ID or unknown node mapping",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "501": {
+                        "description": "Unsupported node type or configuration",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/changePassword": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Requires the current password and the new password.\nThe adapter also accepts these fields in a JSON object or the query string.",
+                "consumes": [
+                    "application/x-www-form-urlencoded",
+                    "multipart/form-data",
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Change the account password",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Current password",
+                        "name": "old_password",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "New password",
+                        "name": "new_password",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/checkLogin": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Returns data.is_login=true for a valid session. An invalid session returns HTTP 403.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Check the legacy login session",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/v2board.LoginState"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/comm/config": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Returns migrated settings for Telegram, withdrawals, currency and commissions.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get legacy account site settings",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/v2board.UserSiteConfig"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/coupon/check": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Quotes one unit of the specified plan. data.value is the calculated discount in minor currency units.\nThe adapter also accepts these fields in a JSON object or the query string.",
+                "consumes": [
+                    "application/x-www-form-urlencoded",
+                    "multipart/form-data",
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Check a coupon against a plan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Coupon code",
+                        "name": "code",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Plan ID to quote",
+                        "name": "plan_id",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/v2board.CouponInfo"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/getSubscribe": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Includes the subscription token, URL and usage counters u and d in bytes. With no subscription, the token is empty and the plan is omitted.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get the primary legacy subscription",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/v2board.SubscriptionInfo"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/info": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Includes wallet amounts in minor currency units and the primary subscription's traffic limit in bytes. Timestamps are Unix seconds.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get the legacy account profile",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/v2board.AccountInfo"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/invite/fetch": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Returns the existing referral code when available and a five-element stat array.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get invite codes and commission statistics",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/v2board.InviteInfo"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/invite/save": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Additional invite codes cannot be created by this adapter. An authenticated request always receives the legacy limit error.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Request an additional invite code",
+                "responses": {
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Additional invite code limit reached",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/notice/fetch": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Without id, data is a page of notices and total is the number available from the latest 100 announcements. With id, data is one notice and total is omitted.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "List notices or get one notice",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Notice ID",
+                        "name": "id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page number starting at 1",
+                        "name": "current",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Default 5 and capped at 100",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.NoticeResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Resource no longer available",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/order/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Returns true when the pending order or draft has been cancelled.\nThe adapter also accepts these fields in a JSON object or the query string.",
+                "consumes": [
+                    "application/x-www-form-urlencoded",
+                    "multipart/form-data",
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Cancel a pending legacy order or draft",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Draft identifier or native order number",
+                        "name": "trade_no",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Order conflict",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/order/check": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "data is 0 for pending, 1 for paid, 2 for closed/cancelled or expired draft, and 3 for finished.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get the legacy order status",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Draft identifier or native order number",
+                        "name": "trade_no",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "integer"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/order/checkout": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "type=-1 returns boolean true for a paid balance order. type=0 returns a QR payload and type=1 a redirect URL. A covered plan draft uses the wallet automatically. A native pending order uses its recorded payment method.\nThe adapter also accepts these fields in a JSON object or the query string.",
+                "consumes": [
+                    "application/x-www-form-urlencoded",
+                    "multipart/form-data",
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Pay a legacy draft or pending order",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Draft identifier or native order number",
+                        "name": "trade_no",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Payment method ID, required for a draft not covered by the wallet",
+                        "name": "method",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.CheckoutResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Order conflict",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/order/detail": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Returns the legacy order layout, including try_out_plan_id. Monetary amounts are in minor units and timestamps in Unix seconds.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get a legacy order or draft",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Draft identifier or native order number",
+                        "name": "trade_no",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/v2board.OrderInfo"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/order/fetch": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Returns up to 100 materialized orders, most recent first. The optional status filter uses legacy status numbers.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "List recent legacy orders",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Filter by status (0 pending, 1 paid, 2 closed, 3 finished)",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/v2board.OrderInfo"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/order/getPaymentMethod": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Returns positive payment IDs accepted by checkout. The wallet is applied automatically when applicable.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "List available external payment methods",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/v2board.PaymentMethod"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/order/save": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Returns an opaque trade_no for checkout, checks, detail and cancellation. Unredeemed drafts expire after two hours. For a deposit, omit plan_id or use 0 and send deposit_amount. For a plan, supply its id and period.\nThe adapter also accepts these fields in a JSON object or the query string.",
+                "consumes": [
+                    "application/x-www-form-urlencoded",
+                    "multipart/form-data",
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Create a legacy order draft",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Plan ID, or 0 for a deposit",
+                        "name": "plan_id",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Positive deposit in minor currency units, required for a deposit",
+                        "name": "deposit_amount",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Required for a plan: month_price, quarter_price, half_year_price, year_price, two_year_price, three_year_price, onetime_price or reset_price",
+                        "name": "period",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Optional coupon for a plan purchase or renewal",
+                        "name": "coupon_code",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/plan/fetch": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Without id, data is an array of plans. With a positive id, data is one plan object. Plans use the same fields as getSubscribe.data.plan. Plan capacity is expressed in GiB.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "List legacy plans or get one plan",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Displayed legacy plan ID",
+                        "name": "id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.DataResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/resetSecurity": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Changes the token and returns the replacement subscription URL. Calling this GET invalidates the previous subscription credential.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Rotate the primary subscription token",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Resource no longer available",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Legacy operation rejected or upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/user/stat/getTrafficLog": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "V2BoardAuthData": []
+                    }
+                ],
+                "description": "Returns data=[] for compatibility. Per-period traffic entries are unavailable from this endpoint.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get the legacy traffic log placeholder",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/v2board.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Session missing, invalid or expired",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v2/server/config": {
+            "get": {
+                "security": [
+                    {
+                        "V2BoardNodeToken": []
+                    }
+                ],
+                "description": "Uses the v2node mapping for node_id and returns the V2Node layout with protocol and network_settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "v2board"
+                ],
+                "summary": "Get the V2Node configuration",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Positive legacy node ID",
+                        "name": "node_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ETag from a previous response in the same format",
+                        "name": "If-None-Match",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.V2NodeConfig"
+                        },
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "Cache validator for this representation"
+                            }
+                        }
+                    },
+                    "304": {
+                        "description": "Unchanged, no response body",
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "Cache validator for this representation"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Invalid node token, node ID or unknown node mapping",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "501": {
+                        "description": "Unsupported node type or configuration",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Upstream request failed",
+                        "schema": {
+                            "$ref": "#/definitions/v2board.ErrorResponse"
                         }
                     }
                 }
@@ -19942,6 +22059,867 @@
                     "type": "string"
                 }
             }
+        },
+        "v2board.AccountInfo": {
+            "type": "object",
+            "properties": {
+                "auto_renewal": {
+                    "type": "integer"
+                },
+                "avatar_url": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "balance": {
+                    "type": "integer"
+                },
+                "banned": {
+                    "type": "integer"
+                },
+                "commission_balance": {
+                    "type": "integer"
+                },
+                "commission_rate": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "created_at": {
+                    "type": "integer"
+                },
+                "device_limit": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "discount": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "email": {
+                    "type": "string"
+                },
+                "expired_at": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "last_login_at": {
+                    "type": "integer"
+                },
+                "plan_id": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "remind_expire": {
+                    "type": "integer"
+                },
+                "remind_traffic": {
+                    "type": "integer"
+                },
+                "telegram_id": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "transfer_enable": {
+                    "type": "integer"
+                },
+                "uuid": {
+                    "type": "string"
+                }
+            }
+        },
+        "v2board.CheckoutResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "description": "Boolean true for balance, otherwise the QR payload or redirect URL string."
+                },
+                "type": {
+                    "description": "-1 for a paid balance order, 0 for a QR code, 1 for a redirect.",
+                    "type": "integer",
+                    "enum": [
+                        -1,
+                        0,
+                        1
+                    ]
+                }
+            }
+        },
+        "v2board.CouponInfo": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "integer"
+                },
+                "ended_at": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "limit_period": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "x-nullable": true
+                },
+                "limit_plan_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "x-nullable": true
+                },
+                "limit_use": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "limit_use_with_user": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "name": {
+                    "type": "string"
+                },
+                "show": {
+                    "type": "integer"
+                },
+                "started_at": {
+                    "type": "integer"
+                },
+                "type": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "integer"
+                },
+                "value": {
+                    "type": "integer"
+                }
+            }
+        },
+        "v2board.DataResponse": {
+            "type": "object",
+            "properties": {
+                "data": {}
+            }
+        },
+        "v2board.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "errors": {
+                    "description": "Present for HTTP 422 validation failures.",
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "v2board.GuestConfig": {
+            "type": "object",
+            "properties": {
+                "app_description": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "app_url": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "email_whitelist_suffix": {
+                    "description": "Zero when disabled, otherwise a list of email suffixes."
+                },
+                "is_email_verify": {
+                    "type": "integer"
+                },
+                "is_invite_force": {
+                    "type": "integer"
+                },
+                "is_recaptcha": {
+                    "type": "integer"
+                },
+                "logo": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "recaptcha_site_key": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "tos_url": {
+                    "type": "string",
+                    "x-nullable": true
+                }
+            }
+        },
+        "v2board.InviteInfo": {
+            "type": "object",
+            "properties": {
+                "codes": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "code": {
+                                "type": "string"
+                            },
+                            "created_at": {
+                                "type": "integer"
+                            },
+                            "id": {
+                                "type": "integer"
+                            },
+                            "pv": {
+                                "type": "integer"
+                            },
+                            "status": {
+                                "type": "integer"
+                            },
+                            "updated_at": {
+                                "type": "integer"
+                            },
+                            "user_id": {
+                                "type": "integer"
+                            }
+                        }
+                    }
+                },
+                "stat": {
+                    "description": "Registrations, total commission, pending commission (0), rate, available commission.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "v2board.LoginState": {
+            "type": "object",
+            "properties": {
+                "is_login": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "v2board.NodeUsers": {
+            "type": "object",
+            "properties": {
+                "users": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/v2board.user"
+                    }
+                }
+            }
+        },
+        "v2board.NoticeResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "description": "Without id, an array of notices. With id, a single notice. Each has id, title, content, show, img_url, tags, created_at and updated_at."
+                },
+                "total": {
+                    "description": "Only included when listing notices.",
+                    "type": "integer"
+                }
+            }
+        },
+        "v2board.OnlineCounts": {
+            "type": "object",
+            "properties": {
+                "alive": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            }
+        },
+        "v2board.OnlineReport": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
+            }
+        },
+        "v2board.OrderInfo": {
+            "type": "object",
+            "properties": {
+                "actual_commission_balance": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "balance_amount": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "bounus": {
+                    "type": "integer"
+                },
+                "callback_no": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "commission_balance": {
+                    "type": "integer"
+                },
+                "commission_status": {
+                    "type": "integer"
+                },
+                "coupon_id": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "created_at": {
+                    "type": "integer"
+                },
+                "discount_amount": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "get_amount": {
+                    "type": "integer"
+                },
+                "handling_amount": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "invite_user_id": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "paid_at": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "payment_id": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "period": {
+                    "type": "string"
+                },
+                "plan": {
+                    "$ref": "#/definitions/v2board.Plan"
+                },
+                "plan_id": {
+                    "type": "integer"
+                },
+                "refund_amount": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "status": {
+                    "type": "integer",
+                    "enum": [
+                        0,
+                        1,
+                        2,
+                        3
+                    ]
+                },
+                "surplus_amount": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "surplus_order_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "x-nullable": true
+                },
+                "total_amount": {
+                    "type": "integer"
+                },
+                "trade_no": {
+                    "type": "string"
+                },
+                "try_out_plan_id": {
+                    "type": "integer"
+                },
+                "type": {
+                    "type": "integer",
+                    "enum": [
+                        1,
+                        2,
+                        4,
+                        9
+                    ]
+                },
+                "updated_at": {
+                    "type": "integer"
+                }
+            }
+        },
+        "v2board.PaymentMethod": {
+            "type": "object",
+            "properties": {
+                "handling_fee_fixed": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "handling_fee_percent": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "icon": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "payment": {
+                    "type": "string"
+                }
+            }
+        },
+        "v2board.Plan": {
+            "type": "object",
+            "properties": {
+                "capacity_limit": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "content": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "integer"
+                },
+                "device_limit": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "group_id": {
+                    "type": "integer"
+                },
+                "half_year_price": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "month_price": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "name": {
+                    "type": "string"
+                },
+                "onetime_price": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "quarter_price": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "renew": {
+                    "type": "integer"
+                },
+                "reset_price": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "reset_traffic_method": {
+                    "type": "integer"
+                },
+                "show": {
+                    "type": "integer"
+                },
+                "sort": {
+                    "type": "integer"
+                },
+                "speed_limit": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "three_year_price": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "transfer_enable": {
+                    "type": "integer"
+                },
+                "two_year_price": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "updated_at": {
+                    "type": "integer"
+                },
+                "year_price": {
+                    "type": "integer",
+                    "x-nullable": true
+                }
+            }
+        },
+        "v2board.SessionData": {
+            "type": "object",
+            "properties": {
+                "auth_data": {
+                    "description": "Session credential for protected user endpoints.",
+                    "type": "string"
+                },
+                "is_admin": {
+                    "type": "integer"
+                },
+                "token": {
+                    "description": "Subscription token for the primary subscription, or an empty string.",
+                    "type": "string"
+                }
+            }
+        },
+        "v2board.SubscriptionInfo": {
+            "type": "object",
+            "properties": {
+                "alive_ip": {
+                    "type": "integer"
+                },
+                "allow_new_period": {
+                    "type": "string"
+                },
+                "d": {
+                    "type": "integer"
+                },
+                "device_limit": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "email": {
+                    "type": "string"
+                },
+                "expired_at": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "plan": {
+                    "$ref": "#/definitions/v2board.Plan"
+                },
+                "plan_id": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "reset_day": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "subscribe_url": {
+                    "type": "string"
+                },
+                "token": {
+                    "type": "string"
+                },
+                "transfer_enable": {
+                    "type": "integer"
+                },
+                "u": {
+                    "type": "integer"
+                },
+                "uuid": {
+                    "type": "string"
+                }
+            }
+        },
+        "v2board.TrafficReport": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "array",
+                "items": {
+                    "type": "integer",
+                    "format": "int64"
+                }
+            }
+        },
+        "v2board.UniProxyConfig": {
+            "type": "object",
+            "properties": {
+                "base_config": {
+                    "type": "object",
+                    "properties": {
+                        "device_online_min_traffic": {
+                            "type": "integer"
+                        },
+                        "node_report_min_traffic": {
+                            "type": "integer"
+                        },
+                        "pull_interval": {
+                            "type": "integer"
+                        },
+                        "push_interval": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "cipher": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "congestion_control": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "down_mbps": {
+                    "type": "integer"
+                },
+                "encryption": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "encryption_settings": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "x-nullable": true
+                },
+                "flow": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "host": {
+                    "type": "string"
+                },
+                "ignore_client_bandwidth": {
+                    "type": "boolean"
+                },
+                "network": {
+                    "type": "string"
+                },
+                "networkSettings": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "x-nullable": true
+                },
+                "obfs": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "obfs-password": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "obfs_settings": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "x-nullable": true
+                },
+                "padding_scheme": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "x-nullable": true
+                },
+                "server_key": {
+                    "type": "string"
+                },
+                "server_name": {
+                    "type": "string"
+                },
+                "server_port": {
+                    "type": "integer"
+                },
+                "tls": {
+                    "type": "integer",
+                    "enum": [
+                        0,
+                        1,
+                        2
+                    ]
+                },
+                "tls_settings": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "x-nullable": true
+                },
+                "up_mbps": {
+                    "type": "integer"
+                },
+                "version": {
+                    "type": "integer"
+                },
+                "zero_rtt_handshake": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "v2board.UserSiteConfig": {
+            "type": "object",
+            "properties": {
+                "commission_distribution_enable": {
+                    "type": "integer"
+                },
+                "commission_distribution_l1": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "commission_distribution_l2": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "commission_distribution_l3": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "currency_symbol": {
+                    "type": "string"
+                },
+                "is_telegram": {
+                    "type": "integer"
+                },
+                "stripe_pk": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "telegram_discuss_link": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "withdraw_close": {
+                    "type": "integer"
+                },
+                "withdraw_methods": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "v2board.V2NodeConfig": {
+            "type": "object",
+            "properties": {
+                "base_config": {
+                    "type": "object",
+                    "properties": {
+                        "device_online_min_traffic": {
+                            "type": "integer"
+                        },
+                        "node_report_min_traffic": {
+                            "type": "integer"
+                        },
+                        "pull_interval": {
+                            "type": "integer"
+                        },
+                        "push_interval": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "cipher": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "congestion_control": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "down_mbps": {
+                    "type": "integer"
+                },
+                "encryption": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "encryption_settings": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "x-nullable": true
+                },
+                "flow": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "ignore_client_bandwidth": {
+                    "type": "boolean"
+                },
+                "listen_ip": {
+                    "type": "string"
+                },
+                "network": {
+                    "type": "string"
+                },
+                "network_settings": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "x-nullable": true
+                },
+                "obfs": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "obfs_password": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "padding_scheme": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "x-nullable": true
+                },
+                "protocol": {
+                    "type": "string"
+                },
+                "server_key": {
+                    "type": "string"
+                },
+                "server_port": {
+                    "type": "integer"
+                },
+                "tls": {
+                    "type": "integer",
+                    "enum": [
+                        0,
+                        1,
+                        2
+                    ]
+                },
+                "tls_settings": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "x-nullable": true
+                },
+                "up_mbps": {
+                    "type": "integer"
+                },
+                "zero_rtt_handshake": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "v2board.user": {
+            "type": "object",
+            "properties": {
+                "device_limit": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "speed_limit": {
+                    "type": "integer"
+                },
+                "uuid": {
+                    "type": "string"
+                }
+            }
         }
     },
     "securityDefinitions": {
@@ -19959,6 +22937,18 @@
             "type": "apiKey",
             "name": "X-Telegram-Bot-Api-Secret-Token",
             "in": "header"
+        },
+        "V2BoardAuthData": {
+            "description": "Session credential from legacy login or registration. A POST may also send auth_data with the request fields. This value takes precedence over the Authorization header.",
+            "type": "apiKey",
+            "name": "auth_data",
+            "in": "query"
+        },
+        "V2BoardNodeToken": {
+            "description": "Original V2Board node token configured during migration.",
+            "type": "apiKey",
+            "name": "token",
+            "in": "query"
         }
     }
 }
