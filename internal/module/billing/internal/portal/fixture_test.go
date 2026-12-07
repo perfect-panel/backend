@@ -43,6 +43,7 @@ type portalFixture struct {
 	rates    *rateCache
 	currency string
 	siteHost string
+	anyOrig  bool
 	svc      *Service
 }
 
@@ -65,11 +66,12 @@ func newPortalFixture(t *testing.T, adjust ...func(*Deps)) *portalFixture {
 		GuestCheckoutCache: h.Redis,
 		ExchangeRate:       f.rates,
 		Config: Config{
-			SiteName:     func() string { return "Panel" },
-			CurrencyUnit: func() string { return f.currency },
-			SiteHost:     func() string { return f.siteHost },
-			JwtSecret:    "jwt-secret",
-			JwtExpire:    3600,
+			SiteName:               func() string { return "Panel" },
+			CurrencyUnit:           func() string { return f.currency },
+			SiteHost:               func() string { return f.siteHost },
+			PaymentReturnAnyOrigin: func() bool { return f.anyOrig },
+			JwtSecret:              "jwt-secret",
+			JwtExpire:              3600,
 		},
 	}
 	for _, fn := range adjust {

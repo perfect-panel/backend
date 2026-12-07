@@ -51,6 +51,9 @@ Page checkout returns the existing `type=url` / `checkout_url` result. V1 uses
 return URL (`returnUrl` on legacy checkout, `return_url` on the V2 order API).
 Use a return URL on one of the origins listed in the site host setting (or the payment
 method's domain when the site host setting is empty). The scheme and port must match.
+A site served from many origins can enable "Allow any payment return origin" in the
+site settings (`payment_return_any_origin`). It lifts only this origin match; every
+other return URL check below still applies.
 Use a path or a single query parameter. A literal ampersand in a return URL is rejected
 before checkout. Signed request values must not contain an embedded field boundary.
 Returning to the browser never settles the order. Use V2 page links promptly:

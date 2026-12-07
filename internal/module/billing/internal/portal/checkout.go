@@ -99,7 +99,7 @@ func (s *Service) payThroughGateway(ctx context.Context, orderInfo *order.Order,
 	if err != nil {
 		return nil, xerr.Wrapf(err, xerr.ERROR, "open %s gateway", method.Platform)
 	}
-	if err := gateway.ValidateReturnURL(gw.Platform(), returnURL, s.siteHost(), method.Domain); err != nil {
+	if err := gateway.ValidateReturnURL(gw.Platform(), returnURL, s.siteHost(), method.Domain, s.anyReturnOrigin()); err != nil {
 		return nil, err
 	}
 	// The callback is resolved before the payment expectation is recorded:

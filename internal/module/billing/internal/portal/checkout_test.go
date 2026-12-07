@@ -401,3 +401,29 @@ func TestEPayCheckoutRestrictsTheBuyerReturnURL(t *testing.T) {
 		}
 	}
 }
+
+func TestEPayCheckoutAcceptsAnyReturnOriginWhenEnabled(t *testing.T) {
+	f := newPortalFixture(t)
+	u, ctx := f.buyer(0, 0)
+	o := f.pendingOrder("order-any-origin", u.Id, 1000, f.epay())
+	const foreign = "https://entry.example.org/#/payment?order_no=order-any-origin"
+
+	result, err := f.svc.Checkout(ctx, &dto.CheckoutOrderRequest{OrderNo: o.OrderNo, ReturnUrl: foreign})
+	assertCode(t, err, xerr.InvalidParams)
+	if result != nil {
+		t.Fatal("unlisted origin received a checkout link with the setting off")
+	}
+
+	f.anyOrig = true
+	for _, raw := range []string{"https://entry.example.org/orders?tab=recent&view=compact", "https://user@entry.example.org/orders"} {
+		result, err := f.svc.Checkout(ctx, &dto.CheckoutOrderRequest{OrderNo: o.OrderNo, ReturnUrl: raw})
+		assertCode(t, err, xerr.InvalidParams)
+		if result != nil {
+			t.Fatalf("%q received a checkout link", raw)
+		}
+	}
+	result, err = f.svc.Checkout(ctx, &dto.CheckoutOrderRequest{OrderNo: o.OrderNo, ReturnUrl: foreign})
+	if err != nil || payURLParam(t, result, "return_url") != foreign {
+		t.Fatalf("checkout with any origin allowed: %v", err)
+	}
+}

@@ -78,7 +78,7 @@ func publicSiteURL(host string) *url.URL {
 
 // ValidateReturnURL checks buyer-supplied redirect destinations for gateways
 // that include them in a delimiter-separated signature.
-func ValidateReturnURL(platform payment.Platform, raw, siteHosts, methodDomain string) error {
+func ValidateReturnURL(platform payment.Platform, raw, siteHosts, methodDomain string, anyOrigin bool) error {
 	if raw == "" || (platform != payment.EPay && platform != payment.GMPay) {
 		return nil
 	}
@@ -86,6 +86,9 @@ func ValidateReturnURL(platform payment.Platform, raw, siteHosts, methodDomain s
 	if err != nil || u.User != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") ||
 		strings.ContainsAny(raw, "&\\") || strings.TrimSpace(raw) != raw {
 		return xerr.Errorf(xerr.InvalidParams, "invalid payment return URL")
+	}
+	if anyOrigin {
+		return nil
 	}
 	if strings.TrimSpace(siteHosts) == "" {
 		siteHosts = methodDomain

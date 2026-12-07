@@ -43,6 +43,7 @@ func (s *Service) GetGlobalConfig(ctx context.Context) (*dto.GetGlobalConfigResp
 			return nil, xerr.Wrapf(err, xerr.ERROR, "copy the public configuration")
 		}
 	}
+	resp.Site.PaymentReturnAnyOrigin = nil
 	config.SystemConfigSliceReflectToStruct(currencyCfg, &resp.Currency)
 	config.SystemConfigSliceReflectToStruct(verifyCodeCfg, &resp.VerifyCode)
 

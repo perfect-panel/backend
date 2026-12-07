@@ -17516,6 +17516,9 @@
                 "keywords": {
                     "type": "string"
                 },
+                "payment_return_any_origin": {
+                    "type": "boolean"
+                },
                 "site_desc": {
                     "type": "string"
                 },

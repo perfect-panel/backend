@@ -247,6 +247,8 @@ type SiteConfig struct {
 	Keywords   string `yaml:"Keywords" default:""`
 	CustomHTML string `yaml:"CustomHTML" default:""`
 	CustomData string `yaml:"CustomData" default:""`
+
+	PaymentReturnAnyOrigin bool `yaml:"PaymentReturnAnyOrigin" default:"false"`
 }
 
 type NodeConfig struct {

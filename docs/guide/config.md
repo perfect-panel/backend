@@ -346,6 +346,12 @@ methods is enabled: with it empty, a redirect is only accepted when it stays on 
 a subdomain or a parent domain), otherwise the sign-in is refused, and the server logs an error at start-up naming
 the affected methods.
 
+EPay and GMPay payment return URLs must share an origin with one of the site host lines. A site served from too many
+origins to list can enable "Allow any payment return origin" on the same page (`PaymentReturnAnyOrigin`, off by
+default). It lifts only the origin match; the scheme, ampersand and other return URL checks still apply. Once enabled,
+a completed payment can return to any website, so enable it only when needed. A site settings update that omits the
+field leaves it unchanged.
+
 ## 4. Environment Variables
 
 Two environment variables complete an empty configuration file on the first start, for containers and unattended
