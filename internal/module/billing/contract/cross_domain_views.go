@@ -44,6 +44,17 @@ type BillingCommissionLogSnapshot struct {
 	IPASOrganization string `json:"ip_as_organization,omitempty"`
 } // @name dto.CommissionLog
 
+type CommissionConvertRequest struct {
+	Amount int64 `json:"amount" validate:"required,gt=0,lte=2000000000"`
+}
+
+type CommissionConvertResponse struct {
+	ConvertNo  string `json:"convert_no"`
+	Amount     int64  `json:"amount"`
+	Commission int64  `json:"commission"`
+	GiftAmount int64  `json:"gift_amount"`
+}
+
 type CommissionWithdrawRequest struct {
 	Amount  int64  `json:"amount" validate:"required,gt=0,lte=2000000000"`
 	Content string `json:"content" validate:"required,max=4000"`
