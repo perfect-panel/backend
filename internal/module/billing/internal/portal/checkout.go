@@ -32,6 +32,9 @@ func (s *Service) Checkout(ctx context.Context, req *dto.CheckoutOrderRequest) (
 	if err := s.authorizeCheckout(ctx, orderInfo, req.CheckoutToken); err != nil {
 		return nil, err
 	}
+	if orderInfo.Amount == 0 && orderInfo.Type != order.TypeRecharge {
+		return s.completeFreeOrder(ctx, orderInfo)
+	}
 	method, err := gateway.LookupMethod(ctx, s.deps.Payments, orderInfo.PaymentId)
 	if err != nil {
 		return nil, err
@@ -242,6 +245,30 @@ func (s *Service) payWithBalance(ctx context.Context, orderInfo *order.Order) (*
 	return &dto.CheckoutOrderResponse{Type: "balance"}, nil
 }
 
+func (s *Service) completeFreeOrder(ctx context.Context, orderInfo *order.Order) (*dto.CheckoutOrderResponse, error) {
+	if err := s.markFreeOrderPaid(ctx, orderInfo); err != nil {
+		return nil, err
+	}
+	log := logger.WithContext(ctx)
+	if err := s.deps.Queue.EnqueueActivation(ctx, orderInfo.OrderNo); err != nil {
+		log.Errorw("[PurchaseCheckout] Enqueue activation failed; the paid-order reconciler retries it",
+			logger.Field("error", err.Error()), logger.Field("orderNo", orderInfo.OrderNo))
+	}
+	log.Infow("[PurchaseCheckout] Free order completed", logger.Field("orderNo", orderInfo.OrderNo), logger.Field("userId", orderInfo.UserId))
+	return &dto.CheckoutOrderResponse{Type: "balance"}, nil
+}
+
+func (s *Service) markFreeOrderPaid(ctx context.Context, o *order.Order) error {
+	updated, err := s.deps.Orders.UpdateOrderStatusFrom(ctx, o.OrderNo, order.StatusPending, order.StatusPaid)
+	if err != nil {
+		return xerr.Wrapf(err, xerr.DatabaseUpdateError, "mark order %s paid", o.OrderNo)
+	}
+	if !updated {
+		return xerr.Errorf(xerr.OrderStatusError, "order is no longer pending")
+	}
+	return nil
+}
+
 // debitBalance marks the order paid and takes its amount from the wallet,
 // gift credit first. A free order is marked paid without touching the
 // wallet.
@@ -254,14 +281,7 @@ func (s *Service) payWithBalance(ctx context.Context, orderInfo *order.Order) (*
 // exactly what was paid and RefundBasis (their sum) counts it once.
 func (s *Service) debitBalance(ctx context.Context, o *order.Order) error {
 	if o.Amount == 0 {
-		updated, err := s.deps.Orders.UpdateOrderStatusFrom(ctx, o.OrderNo, order.StatusPending, order.StatusPaid)
-		if err != nil {
-			return xerr.Wrapf(err, xerr.DatabaseUpdateError, "mark order %s paid", o.OrderNo)
-		}
-		if !updated {
-			return xerr.Errorf(xerr.OrderStatusError, "order is no longer pending")
-		}
-		return nil
+		return s.markFreeOrderPaid(ctx, o)
 	}
 	var paid *walletEntity.Wallet
 	err := s.deps.Tx.InBillingTx(ctx, func(tx repository.BillingStore) error {
