@@ -149,6 +149,91 @@ func TestBalanceCheckoutPaysAFreeOrderWithoutTheWallet(t *testing.T) {
 	}
 }
 
+func TestGatewayCheckoutCompletesAFreeOrder(t *testing.T) {
+	f := newPortalFixture(t)
+	u, ctx := f.buyer(100, 400)
+	o := f.pendingOrder("free-epay", u.Id, 0, f.epay(), func(o *order.Order) { o.Price, o.GiftAmount = 1000, 1000 })
+
+	resp, err := f.checkout(ctx, o.OrderNo, "")
+	if err != nil {
+		t.Fatalf("Checkout: %v", err)
+	}
+	if resp.Type != "balance" || resp.CheckoutUrl != "" {
+		t.Fatalf("response = %+v, want a completed checkout without a gateway redirect", resp)
+	}
+	got := f.h.ReloadOrder(o.OrderNo)
+	if got.Status != order.StatusPaid || len(f.queue.Activations) != 1 {
+		t.Fatal("the free order was not paid and activated")
+	}
+	if got.PaymentCurrency != "" || got.PaymentAmount != 0 {
+		t.Fatal("the free order was sent to the gateway")
+	}
+	if w := f.h.ReloadWallet(u.Id); w.Balance != 100 || w.GiftAmount != 400 {
+		t.Fatal("completing a free order touched the wallet")
+	}
+}
+
+func TestFreeOrderCompletesOnce(t *testing.T) {
+	f := newPortalFixture(t)
+	u, ctx := f.buyer(0, 0)
+	o := f.pendingOrder("free-once", u.Id, 0, f.epay())
+
+	if _, err := f.checkout(ctx, o.OrderNo, ""); err != nil {
+		t.Fatalf("Checkout: %v", err)
+	}
+	_, err := f.checkout(ctx, o.OrderNo, "")
+	assertCode(t, err, xerr.OrderStatusError)
+	if len(f.queue.Activations) != 1 {
+		t.Fatalf("activations = %d, want 1", len(f.queue.Activations))
+	}
+}
+
+func TestFreeOrderCompletesAfterItsMethodIsDisabled(t *testing.T) {
+	f := newPortalFixture(t)
+	u, ctx := f.buyer(0, 0)
+	method := f.epay()
+	o := f.pendingOrder("free-disabled", u.Id, 0, method)
+	if err := f.h.DB.Model(method).Update("enable", false).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.checkout(ctx, o.OrderNo, ""); err != nil {
+		t.Fatalf("Checkout: %v", err)
+	}
+	if f.h.ReloadOrder(o.OrderNo).Status != order.StatusPaid {
+		t.Fatal("the free order was not paid")
+	}
+}
+
+func TestGuestFreeOrderRequiresTheOrderCapability(t *testing.T) {
+	f := newPortalFixture(t)
+	o := f.pendingOrder("free-guest", 0, 0, f.epay(), guestToken("guest-capability"))
+
+	_, err := f.checkout(context.Background(), o.OrderNo, "wrong-capability")
+	assertCode(t, err, xerr.InvalidAccess)
+	if f.h.ReloadOrder(o.OrderNo).Status != order.StatusPending {
+		t.Fatal("a free guest order was completed without its capability")
+	}
+	if _, err := f.checkout(context.Background(), o.OrderNo, "guest-capability"); err != nil {
+		t.Fatalf("Checkout: %v", err)
+	}
+	if f.h.ReloadOrder(o.OrderNo).Status != order.StatusPaid || len(f.queue.Activations) != 1 {
+		t.Fatal("the free guest order was not paid and activated")
+	}
+}
+
+func TestFreeRechargeOrderIsNotCompleted(t *testing.T) {
+	f := newPortalFixture(t)
+	u, ctx := f.buyer(0, 0)
+	o := f.pendingOrder("free-recharge", u.Id, 0, f.balance(), func(o *order.Order) { o.Type = order.TypeRecharge })
+
+	_, err := f.checkout(ctx, o.OrderNo, "")
+	assertCode(t, err, xerr.PaymentMethodNotFound)
+	if f.h.ReloadOrder(o.OrderNo).Status != order.StatusPending || len(f.queue.Activations) != 0 {
+		t.Fatal("a free recharge order was completed")
+	}
+}
+
 // -------------------------------------------------------- authorization
 
 func TestCheckoutOfAMissingOrder(t *testing.T) {
