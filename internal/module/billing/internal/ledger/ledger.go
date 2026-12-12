@@ -21,6 +21,7 @@ const (
 	RemarkResetTrafficDeduction = "Reset traffic order deduction"
 	RemarkBalancePayment        = "Purchase payment"
 	RemarkCancellationRefund    = "Order cancellation refund"
+	RemarkCommissionConversion  = "Commission conversion"
 )
 
 // LogWriter appends audit records; the platform log repository satisfies it.
@@ -45,6 +46,10 @@ func SpendGift(ctx context.Context, logs LogWriter, entry Gift) error {
 
 // RefundGift records gift credit returned to the wallet by an order.
 func RefundGift(ctx context.Context, logs LogWriter, entry Gift) error {
+	return writeGift(ctx, logs, logEntity.GiftTypeIncrease, entry)
+}
+
+func CreditGift(ctx context.Context, logs LogWriter, entry Gift) error {
 	return writeGift(ctx, logs, logEntity.GiftTypeIncrease, entry)
 }
 

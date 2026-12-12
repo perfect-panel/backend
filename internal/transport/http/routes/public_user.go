@@ -18,6 +18,7 @@ func registerPublicUserRoutes(router *server.Hertz, deps Dependencies) {
 	publicUserGroupRouter.POST("/bind_oauth", identityPublicUser.BindOAuthHandler(deps.Identity))
 	publicUserGroupRouter.POST("/bind_oauth/callback", identityPublicUser.BindOAuthCallbackHandler(deps.Identity))
 	publicUserGroupRouter.GET("/bind_telegram", identityPublicUser.BindTelegramHandler(deps.Identity))
+	publicUserGroupRouter.POST("/commission_convert", billingPublicUser.CommissionConvertHandler(deps.Billing))
 	publicUserGroupRouter.GET("/commission_log", billingPublicUser.QueryUserCommissionLogHandler(deps.Billing))
 	publicUserGroupRouter.POST("/commission_withdraw", billingPublicUser.CommissionWithdrawHandler(deps.Billing))
 	publicUserGroupRouter.GET("/devices", identityPublicUser.GetDeviceListHandler(deps.Identity))

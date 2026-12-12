@@ -133,6 +133,7 @@ type Service interface {
 	// commission withdrawal, balance/commission statements and the affiliate
 	// earnings overview.
 	CommissionWithdraw(ctx context.Context, req *dto.CommissionWithdrawRequest) (*dto.WithdrawalLog, error)
+	CommissionConvert(ctx context.Context, req *dto.CommissionConvertRequest) (*dto.CommissionConvertResponse, error)
 	QueryUserBalanceLog(ctx context.Context) (*dto.QueryUserBalanceLogListResponse, error)
 	QueryUserCommissionLog(ctx context.Context, req *dto.QueryUserCommissionLogListRequest) (*dto.QueryUserCommissionLogListResponse, error)
 	QueryWithdrawalLog(ctx context.Context, req *dto.QueryWithdrawalLogListRequest) (*dto.QueryWithdrawalLogListResponse, error)
@@ -663,6 +664,10 @@ func (s *service) CleanupOrderEvents(ctx context.Context, cutoff time.Time) (int
 
 func (s *service) CommissionWithdraw(ctx context.Context, req *dto.CommissionWithdrawRequest) (*dto.WithdrawalLog, error) {
 	return s.wallet.CommissionWithdraw(ctx, req)
+}
+
+func (s *service) CommissionConvert(ctx context.Context, req *dto.CommissionConvertRequest) (*dto.CommissionConvertResponse, error) {
+	return s.wallet.CommissionConvert(ctx, req)
 }
 
 func (s *service) QueryUserBalanceLog(ctx context.Context) (*dto.QueryUserBalanceLogListResponse, error) {

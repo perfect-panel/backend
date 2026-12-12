@@ -189,6 +189,7 @@ POST /v1/public/ticket/ github.com/perfect-panel/backend/internal/module/support
 POST /v1/public/ticket/follow github.com/perfect-panel/backend/internal/module/support/transport/http/public/ticket.CreateUserTicketFollowHandler
 POST /v1/public/user/bind_oauth github.com/perfect-panel/backend/internal/module/identity/transport/http/public/user.BindOAuthHandler
 POST /v1/public/user/bind_oauth/callback github.com/perfect-panel/backend/internal/module/identity/transport/http/public/user.BindOAuthCallbackHandler
+POST /v1/public/user/commission_convert github.com/perfect-panel/backend/internal/module/billing/transport/http/public/user.CommissionConvertHandler
 POST /v1/public/user/commission_withdraw github.com/perfect-panel/backend/internal/module/billing/transport/http/public/user.CommissionWithdrawHandler
 POST /v1/public/user/logout github.com/perfect-panel/backend/internal/module/identity/transport/http/public/user.LogoutHandler
 POST /v1/public/user/unbind_oauth github.com/perfect-panel/backend/internal/module/identity/transport/http/public/user.UnbindOAuthHandler
