@@ -3,7 +3,7 @@
 <div align="center">
 
 [![License](https://img.shields.io/github/license/perfect-panel/backend)](LICENSE)
-[![Go Version](https://img.shields.io/badge/Go-1.27.4%2B-blue)](go.mod)
+[![Go Version](https://img.shields.io/badge/Go-1.27.5%2B-blue)](go.mod)
 [![Go Report Card](https://goreportcard.com/badge/github.com/perfect-panel/backend)](https://goreportcard.com/report/github.com/perfect-panel/backend)
 [![Docker](https://img.shields.io/badge/Docker-Available-blue)](Dockerfile)
 [![CI](https://img.shields.io/github/actions/workflow/status/perfect-panel/backend/ci.yml?branch=main&label=CI)](.github/workflows/ci.yml)
@@ -49,7 +49,7 @@ proxy services. Built with Go, it emphasizes performance, security, and scalabil
 
 ### Prerequisites
 
-- Building from source requires **Go 1.27.4 or later**.
+- Building from source requires **Go 1.27.5 or later**.
 - Choose **PostgreSQL 16+** (the [configuration template](etc/ppanel.yaml) uses PostgreSQL), **MySQL 8.0+** or **MariaDB 11.8+**.
 - For caching and task queues, use **Redis 6.0+** or a **single Dragonfly v2.1 instance** started with `--cluster_mode=emulated --lock_on_hashtags`. See the [Redis configuration guide](docs/guide/config.md#37-redis-redis) for ACL users and per-project key prefixes.
 - **Docker**: Optional, for containerized deployment

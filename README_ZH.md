@@ -3,7 +3,7 @@
 <div align="center">
 
 [![License](https://img.shields.io/github/license/perfect-panel/backend)](LICENSE)
-[![Go Version](https://img.shields.io/badge/Go-1.27.4%2B-blue)](go.mod)
+[![Go Version](https://img.shields.io/badge/Go-1.27.5%2B-blue)](go.mod)
 [![Go Report Card](https://goreportcard.com/badge/github.com/perfect-panel/backend)](https://goreportcard.com/report/github.com/perfect-panel/backend)
 [![Docker](https://img.shields.io/badge/Docker-Available-blue)](Dockerfile)
 [![CI](https://img.shields.io/github/actions/workflow/status/perfect-panel/backend/ci.yml?branch=main&label=CI)](.github/workflows/ci.yml)
@@ -48,7 +48,7 @@ PPanel 服务端是 PPanel 项目的后端组件，为代理服务提供强大�
 
 ### 前提条件
 
-- 从源码构建需要 **Go 1.27.4 或更高版本**。
+- 从源码构建需要 **Go 1.27.5 或更高版本**。
 - 数据库支持 **PostgreSQL 16+**（[配置模板](etc/ppanel.yaml)使用 PostgreSQL）、**MySQL 8.0+** 或 **MariaDB 11.8+**。
 - 缓存和任务队列可使用 **Redis 6.0+**，或 **Dragonfly v2.1 单实例**。使用 Dragonfly 时加上启动参数 `--cluster_mode=emulated --lock_on_hashtags`。ACL 用户和项目前缀见 [Redis 配置指南](docs/guide/config-zh.md#37-redis-配置-redis)。
 - **Docker**：可选，用于容器化部署
