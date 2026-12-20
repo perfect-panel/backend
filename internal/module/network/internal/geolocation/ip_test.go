@@ -64,6 +64,11 @@ func TestFetchGeolocationReadsEachServicesAnswer(t *testing.T) {
 			body: `{"country":"France","city":"Paris"}`,
 			want: GeoLocationResponse{Country: "France", City: "Paris"},
 		},
+		{
+			service: ip2location, url: "https://api.ip2location.io/?ip=203.0.113.7",
+			body: `{"ip":"203.0.113.7","country_code":"US","country_name":"United States of America","region_name":"California","city_name":"Mountain View","latitude":37.38605,"longitude":-122.08385}`,
+			want: GeoLocationResponse{Country: "United States of America", CountryName: "United States of America", Region: "California", City: "Mountain View", Latitude: "37.38605", Longitude: "-122.08385"},
+		},
 	} {
 		t.Run(tt.service, func(t *testing.T) {
 			serveLookups(t, func(r *http.Request) (*http.Response, error) {
@@ -196,5 +201,32 @@ func TestGetRegionByIpTriesTheServicesInTurn(t *testing.T) {
 	})
 	if got, err := GetRegionByIp(context.Background(), "203.0.113.7"); err == nil {
 		t.Fatalf("GetRegionByIp = %+v, want an error when no service answers", *got)
+	}
+}
+
+func TestFetchGeolocationIP2LocationKeyAndErrors(t *testing.T) {
+	t.Setenv("IP2LOCATION_API_KEY", "test-key")
+	serveLookups(t, func(r *http.Request) (*http.Response, error) {
+		if got := r.URL.Query().Get("key"); got != "test-key" {
+			t.Errorf("key query param = %q, want %q", got, "test-key")
+		}
+		if got := r.URL.Query().Get("ip"); got != "8.8.8.8" {
+			t.Errorf("ip query param = %q, want %q", got, "8.8.8.8")
+		}
+		return answer(http.StatusOK, "", []byte(`{"country_code":"US","country_name":"United States of America","region_name":"California","city_name":"Mountain View","latitude":37.38605,"longitude":-122.08385}`)), nil
+	})
+	got, err := fetchGeolocation(context.Background(), ip2location, "8.8.8.8")
+	if err != nil {
+		t.Fatalf("fetchGeolocation: %v", err)
+	}
+	if got.Country != "United States of America" || got.City != "Mountain View" || got.Latitude != "37.38605" {
+		t.Fatalf("location = %+v", *got)
+	}
+
+	serveLookups(t, func(*http.Request) (*http.Response, error) {
+		return answer(http.StatusOK, "", []byte(`{"error":{"error_code":10000,"error_message":"Invalid API key."}}`)), nil
+	})
+	if _, err := fetchGeolocation(context.Background(), ip2location, "8.8.8.8"); err == nil {
+		t.Fatal("expected error for ip2location error payload")
 	}
 }

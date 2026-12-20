@@ -10,6 +10,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,18 +22,20 @@ import (
 )
 
 const (
-	ipapi   = "ipapi.co"
-	ipbase  = "api.ipbase.com"
-	ipwhois = "ipwhois.app"
-	ipinfo  = "ipinfo.io"
+	ipapi       = "ipapi.co"
+	ipbase      = "api.ipbase.com"
+	ipwhois     = "ipwhois.app"
+	ipinfo      = "ipinfo.io"
+	ip2location = "api.ip2location.io"
 )
 
 var (
 	queryUrls = map[string]bool{
-		ipbase:  true,
-		ipapi:   true,
-		ipwhois: true,
-		ipinfo:  true,
+		ipbase:      true,
+		ipapi:       true,
+		ipwhois:     true,
+		ipinfo:      true,
+		ip2location: true,
 	}
 	geoHTTPClient = &http.Client{Timeout: 4 * time.Second}
 )
@@ -66,6 +71,12 @@ func fetchGeolocation(ctx context.Context, service, ip string) (*GeoLocationResp
 		apiURL = fmt.Sprintf("https://api.ipbase.com/v1/json/%s", ip)
 	case ipwhois:
 		apiURL = fmt.Sprintf("https://ipwhois.app/json/%s", ip)
+	case ip2location:
+		q := url.Values{"ip": {ip}}
+		if key := strings.TrimSpace(os.Getenv("IP2LOCATION_API_KEY")); key != "" {
+			q.Set("key", key)
+		}
+		apiURL = "https://api.ip2location.io/?" + q.Encode()
 	default:
 		return nil, fmt.Errorf("unsupported service: %s", service)
 	}
@@ -94,6 +105,10 @@ func fetchGeolocation(ctx context.Context, service, ip string) (*GeoLocationResp
 	if err != nil {
 		return nil, err
 	}
+	if service == ip2location {
+		return parseIP2LocationResponse(body)
+	}
+
 	// Parse the JSON response into GeoLocationResponse.
 	var location GeoLocationResponse
 	if err := json.Unmarshal(body, &location); err != nil {
@@ -168,4 +183,57 @@ type GeoLocationResponse struct {
 	Latitude    string `json:"latitude"`
 	Longitude   string `json:"longitude"`
 	Loc         string `json:"loc"`
+}
+
+type ip2locationResponse struct {
+	CountryCode string   `json:"country_code"`
+	CountryName string   `json:"country_name"`
+	RegionName  string   `json:"region_name"`
+	CityName    string   `json:"city_name"`
+	Latitude    *float64 `json:"latitude"`
+	Longitude   *float64 `json:"longitude"`
+	Error       *struct {
+		ErrorCode    int    `json:"error_code"`
+		ErrorMessage string `json:"error_message"`
+	} `json:"error"`
+}
+
+func cleanIP2LocationField(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "-" {
+		return ""
+	}
+	return v
+}
+
+func parseIP2LocationResponse(body []byte) (*GeoLocationResponse, error) {
+	var raw ip2locationResponse
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, fmt.Errorf("failed to parse response: %w", err)
+	}
+	if raw.Error != nil {
+		return nil, fmt.Errorf("ip2location error %d: %s", raw.Error.ErrorCode, raw.Error.ErrorMessage)
+	}
+	countryName := cleanIP2LocationField(raw.CountryName)
+	countryCode := cleanIP2LocationField(raw.CountryCode)
+	country := countryName
+	if country == "" {
+		country = countryCode
+	}
+	if country == "" {
+		return nil, errors.New("ip2location response missing country")
+	}
+	loc := &GeoLocationResponse{
+		Country:     country,
+		CountryName: countryName,
+		Region:      cleanIP2LocationField(raw.RegionName),
+		City:        cleanIP2LocationField(raw.CityName),
+	}
+	if raw.Latitude != nil {
+		loc.Latitude = strconv.FormatFloat(*raw.Latitude, 'f', -1, 64)
+	}
+	if raw.Longitude != nil {
+		loc.Longitude = strconv.FormatFloat(*raw.Longitude, 'f', -1, 64)
+	}
+	return loc, nil
 }
