@@ -1,8 +1,11 @@
 package nano
 
 import (
+	"bytes"
 	"errors"
 	"strings"
+
+	"golang.org/x/crypto/blake2b"
 )
 
 const accountAlphabet = "13456789abcdefghijkmnopqrstuwxyz"
@@ -21,7 +24,7 @@ func EncodeAccount(pub []byte) (string, error) {
 	var b strings.Builder
 	b.WriteString("nano_")
 	b.WriteString(encode5(append([]byte{0, 0, 0}, pub...), 52))
-	sum := blake2bSum(pub, 5)
+	sum := checksum(pub)
 	rev := []byte{sum[4], sum[3], sum[2], sum[1], sum[0]}
 	b.WriteString(encode5(rev, 8))
 	return b.String(), nil
@@ -55,13 +58,34 @@ func DecodeAccount(account string) ([]byte, error) {
 	if !ok {
 		return nil, ErrInvalidAccount
 	}
-	sum := blake2bSum(pub, 5)
+	sum := checksum(pub)
 	for i := 0; i < 5; i++ {
 		if chk[i] != sum[4-i] {
 			return nil, ErrInvalidAccount
 		}
 	}
 	return append([]byte(nil), pub...), nil
+}
+
+// checksum is the BLAKE2b-40 digest of a public key, as Nano uses it.
+func checksum(pub []byte) []byte {
+	h, _ := blake2b.New(5, nil) // only fails for a size outside 1..64 or a long key
+	h.Write(pub)
+	return h.Sum(nil)
+}
+
+// SameAccount reports whether a and b are valid accounts of the same key,
+// whatever their prefix.
+func SameAccount(a, b string) bool {
+	pa, err := DecodeAccount(a)
+	if err != nil {
+		return false
+	}
+	pb, err := DecodeAccount(b)
+	if err != nil {
+		return false
+	}
+	return bytes.Equal(pa, pb)
 }
 
 // ValidateAccount reports whether account is a well-formed nano_ account
